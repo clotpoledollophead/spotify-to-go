@@ -1,0 +1,57 @@
+SPOTIFY TO GO - 1.0.0
+
+A small Spotify companion that lives over your Windows taskbar.
+
+INSTALL
+Run SpotifyToGo-1.0.0-Setup-x64.exe and follow the setup wizard.
+The app installs for your Windows account. Administrator access and a separate
+.NET installation are not required. Launch it from the Start menu afterward.
+
+PORTABLE VERSION
+Extract the entire ZIP into a permanent folder, then run SpotifyToGo.exe.
+Do not run it directly from the ZIP. Keep it in the same location if you enable
+Start with Windows.
+
+GET STARTED
+1. Open Spotify for Windows and play a song.
+2. Spotify to go automatically shows the song and a spinning vinyl record.
+3. Drag the widget to an empty area of your taskbar.
+
+CONTROLS
+- Play/pause: use the small button beside the song time.
+- Playback mode: the second button cycles repeat song, repeat playlist, shuffle.
+- Progress: the colored line wraps clockwise around the capsule.
+- Right-click: choose width, position, Start with Windows, reconnect, or quit.
+- Tray icon: double-click to open Spotify; right-click for options or to quit.
+
+REQUIREMENTS AND LIMITS
+64-bit Windows 10 (version 1809 or later) or Windows 11, plus the Spotify Windows
+app. Spotify needs to publish a Windows media session. No Spotify login, API
+key, developer account, or Premium subscription is required by this companion.
+Browser Spotify sessions are not used.
+
+The widget overlays the primary horizontal taskbar and does not reserve space
+among pinned apps. It hides during fullscreen apps or taskbar auto-hide.
+Use a narrower width or drag it if it overlaps something. Vertical taskbars
+are not supported. Only one copy can run per Windows session.
+
+WINDOWS PUBLISHER WARNING
+This release is unsigned, so Windows may show an unknown-publisher or download
+reputation warning. Obtain it from the person who shared this app with you.
+Do not turn off Windows security protections to run it.
+
+UNINSTALL
+Installed version: Windows Settings > Apps > Installed apps > Spotify to go.
+Portable version: quit the widget, turn off Start with Windows if enabled,
+then delete its extracted folder.
+Preferences and the app's error log are kept in %LOCALAPPDATA%\SpotifyToGo.
+The installer leaves those preferences in place when uninstalling.
+
+PRIVACY
+The companion reads and controls Spotify's Windows media session locally.
+It does not include analytics or require a web account. Runtime extraction
+may use Windows' temporary folder. No personal settings, playback history,
+or development files are included in this download.
+
+Independent companion app. Not affiliated with or endorsed by Spotify.
+Third-party runtime license notices are in the licenses folder.
