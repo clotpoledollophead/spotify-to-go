@@ -25,37 +25,6 @@
    </ControlTemplate.Triggers>
   </ControlTemplate></Setter.Value></Setter>
  </Style>
- <Style TargetType="ContextMenu">
-  <Setter Property="Foreground" Value="{DynamicResource GlassText}"/><Setter Property="FontFamily" Value="Segoe UI"/>
-  <Setter Property="FontSize" Value="13"/><Setter Property="MinWidth" Value="236"/>
-  <Setter Property="HasDropShadow" Value="False"/>
-  <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ContextMenu">
-   <Border Background="{DynamicResource GlassBase}" CornerRadius="20" BorderBrush="{DynamicResource GlassLine}" BorderThickness="1" Padding="7">
-    <Grid>
-     <Border IsHitTestVisible="False" CornerRadius="15"><Border.Background><LinearGradientBrush StartPoint="0,0" EndPoint="0.4,1"><GradientStop Color="#28FFFFFF" Offset="0"/><GradientStop Color="#00FFFFFF" Offset="0.6"/></LinearGradientBrush></Border.Background></Border>
-     <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Cycle"/>
-    </Grid>
-   </Border>
-  </ControlTemplate></Setter.Value></Setter>
- </Style>
- <Style TargetType="MenuItem">
-  <Setter Property="Foreground" Value="{DynamicResource GlassText}"/><Setter Property="Padding" Value="10,10"/>
-  <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="MenuItem">
-   <Border x:Name="Plate" CornerRadius="12" Background="Transparent" Padding="{TemplateBinding Padding}">
-    <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="26"/><ColumnDefinition Width="*"/><ColumnDefinition Width="22"/></Grid.ColumnDefinitions>
-     <ContentPresenter ContentSource="Icon" VerticalAlignment="Center"/>
-     <ContentPresenter Grid.Column="1" ContentSource="Header" RecognizesAccessKey="True" VerticalAlignment="Center"/>
-     <TextBlock x:Name="Check" Grid.Column="2" Text="&#xE73E;" FontFamily="Segoe MDL2 Assets" FontSize="11" Visibility="Collapsed" VerticalAlignment="Center" HorizontalAlignment="Right"/>
-    </Grid>
-   </Border>
-   <ControlTemplate.Triggers>
-    <Trigger Property="IsHighlighted" Value="True"><Setter TargetName="Plate" Property="Background" Value="{DynamicResource GlassHover}"/></Trigger>
-    <Trigger Property="IsChecked" Value="True"><Setter TargetName="Check" Property="Visibility" Value="Visible"/></Trigger>
-    <Trigger Property="IsEnabled" Value="False"><Setter Property="Foreground" Value="{DynamicResource GlassMuted}"/></Trigger>
-   </ControlTemplate.Triggers>
-  </ControlTemplate></Setter.Value></Setter>
- </Style>
- <Style TargetType="Separator"><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Separator"><Border Height="1" Margin="12,6" Background="{DynamicResource GlassLine}"/></ControlTemplate></Setter.Value></Setter></Style>
  <Style TargetType="ScrollBar">
   <Setter Property="Width" Value="6"/><Setter Property="MinWidth" Value="6"/><Setter Property="Margin" Value="5,2,0,2"/>
   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ScrollBar">

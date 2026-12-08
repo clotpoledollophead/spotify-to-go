@@ -80,7 +80,11 @@ public partial class MainWindow : Window, IDisposable
         if (!demo) SystemEvents.PowerModeChanged += OnPowerModeChanged;
         SourceInitialized += OnSourceInitialized;
         Closed += (_, _) => System.Windows.Application.Current.Shutdown();
-        ContextMenu = BuildMenu();
+        PreviewMouseRightButtonUp += (_, e) =>
+        {
+            e.Handled = true;
+            ShowAppearance();
+        };
         tray = new Forms.NotifyIcon
         {
             Icon = App.LoadTrayIcon(),
@@ -91,14 +95,7 @@ public partial class MainWindow : Window, IDisposable
         tray.MouseUp += (_, e) =>
         {
             if (e.Button != Forms.MouseButtons.Right) return;
-            Dispatcher.Invoke(() =>
-            {
-                ContextMenu.PlacementTarget = this;
-                ContextMenu.Placement = PlacementMode.Custom;
-                ContextMenu.IsOpen = true;
-                if (PresentationSource.FromVisual(ContextMenu) is HwndSource popupSource)
-                    Native.SetForegroundWindow(popupSource.Handle);
-            });
+            Dispatcher.Invoke(ShowAppearance);
         };
         timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
         timer.Tick += OnTick;
@@ -131,68 +128,11 @@ public partial class MainWindow : Window, IDisposable
         return IntPtr.Zero;
     }
 
-    private ContextMenu BuildMenu()
+    private static void SetStartsWithWindows(bool enabled)
     {
-        var menu = new ContextMenu
-        {
-            PlacementTarget = this,
-            Placement = PlacementMode.Custom,
-            CustomPopupPlacementCallback = (menuSize, playerSize, _) =>
-            {
-                // WPF otherwise positions near the pointer, which is inside the
-                // taskbar. Anchor the entire popup above its actual top edge.
-                var taskbarTop = 0d;
-                var taskbar = Native.FindWindow("Shell_TrayWnd", null);
-                if (Native.GetWindowRect(taskbar, out var bounds) && bounds.Width > bounds.Height)
-                    taskbarTop = PointFromScreen(new System.Windows.Point(bounds.Left, bounds.Top)).Y;
-                return new[]
-                {
-                    new CustomPopupPlacement(
-                        new System.Windows.Point((playerSize.Width - menuSize.Width) / 2, taskbarTop - menuSize.Height - 24),
-                        PopupPrimaryAxis.None)
-                };
-            }
-        };
-        menu.Opened += (_, _) =>
-        {
-            var current = AlbumPalette.FromArtwork(paletteArtwork);
-            GlassTheme.Apply(menu.Resources, current, settings.Theme);
-        };
-        menu.Items.Add(new MenuItem
-        {
-            Header = new TextBlock { Text = "Spotify to go", FontSize = 14, FontWeight = FontWeights.SemiBold },
-            Icon = new System.Windows.Controls.Image { Source = new BitmapImage(new Uri("pack://application:,,,/Assets/Logo.png")), Width = 20, Height = 20 },
-            IsEnabled = false
-        });
-        menu.Items.Add(new Separator { Style = (Style)System.Windows.Application.Current.FindResource(typeof(Separator)) });
-        void Add(string label, Action action)
-        {
-            var item = new MenuItem { Header = label };
-            var glyph = label.StartsWith("Open") ? "\uE8D6" : label.StartsWith("Reconnect") ? "\uE72C" : label.StartsWith("Appearance") ? "\uE790" : "\uE8BB";
-            item.Icon = new TextBlock { Text = glyph, FontFamily = new FontFamily("Segoe MDL2 Assets"), FontSize = 13, VerticalAlignment = VerticalAlignment.Center };
-            item.Click += (_, _) => action();
-            menu.Items.Add(item);
-        }
-        Add("Open Spotify", App.OpenSpotify);
-        Add("Reconnect", () => spotify.Refresh(true));
-        Add("Appearance…", ShowAppearance);
-        menu.Items.Add(new Separator { Style = (Style)System.Windows.Application.Current.FindResource(typeof(Separator)) });
-        var startup = new MenuItem { Header = "Start with Windows", IsCheckable = true, IsChecked = StartsWithWindows() };
-        startup.Icon = new TextBlock { Text = "\uE7F4", FontFamily = new FontFamily("Segoe MDL2 Assets"), FontSize = 13 };
-        startup.Click += (_, _) =>
-        {
-            try
-            {
-                using var key = Registry.CurrentUser.CreateSubKey(RunKey);
-                if (startup.IsChecked) key.SetValue("SpotifyToGo", $"\"{Environment.ProcessPath}\"");
-                else key.DeleteValue("SpotifyToGo", false);
-            }
-            catch (Exception error) { App.Log(error); startup.IsChecked = StartsWithWindows(); }
-        };
-        menu.Items.Add(startup);
-        menu.Items.Add(new Separator { Style = (Style)System.Windows.Application.Current.FindResource(typeof(Separator)) });
-        Add("Quit Spotify to go", () => System.Windows.Application.Current.Shutdown());
-        return menu;
+        using var key = Registry.CurrentUser.CreateSubKey(RunKey);
+        if (enabled) key.SetValue("SpotifyToGo", $"\"{Environment.ProcessPath}\"");
+        else key.DeleteValue("SpotifyToGo", false);
     }
 
     private static bool StartsWithWindows()
@@ -230,6 +170,7 @@ public partial class MainWindow : Window, IDisposable
         };
         PlaybackState.ToolTip = spotify.ConnectionMessage;
         UpdateControls();
+        appearanceWindow?.SetConnectionStatus(spotify.ConnectionMessage);
         var label = spotify.Connected ? $"{spotify.Title} — {spotify.Artist}" : "Spotify to go · Play something in Spotify";
         System.Windows.Automation.AutomationProperties.SetName(this, label);
         if (trayText != label)
@@ -270,7 +211,6 @@ public partial class MainWindow : Window, IDisposable
         ProgressRing.Accent = new SolidColorBrush(accent);
         StylusTip.Fill = ProgressRing.Accent;
         GlassTheme.Apply(System.Windows.Application.Current.Resources, palette, settings.Theme);
-        if (ContextMenu != null) GlassTheme.Apply(ContextMenu.Resources, palette, settings.Theme);
         appearanceWindow?.ApplyTheme(palette, settings.Theme);
         UpdateControls();
     }
@@ -614,7 +554,6 @@ public partial class MainWindow : Window, IDisposable
         spotify.Notice -= OnSessionNotice;
         spotify.Dispose();
         tray.Visible = false;
-        tray.ContextMenuStrip?.Dispose();
         tray.Icon?.Dispose();
         tray.Dispose();
     }

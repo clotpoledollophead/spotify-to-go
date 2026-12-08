@@ -10,10 +10,19 @@ public partial class MainWindow
 
     private void ShowAppearance()
     {
-        if (appearanceWindow != null) { appearanceWindow.Activate(); return; }
+        if (appearanceWindow != null)
+        {
+            if (appearanceWindow.WindowState == System.Windows.WindowState.Minimized)
+                appearanceWindow.WindowState = System.Windows.WindowState.Normal;
+            appearanceWindow.Activate();
+            return;
+        }
         appearanceBeforePreview = settings.Clone();
-        appearanceWindow = new AppearanceWindow(settings, ApplyAppearance, ApplyPosition) { Owner = this };
+        var actions = new PlayerActions(App.OpenSpotify, () => spotify.Refresh(true), StartsWithWindows,
+            SetStartsWithWindows, () => System.Windows.Application.Current.Shutdown());
+        appearanceWindow = new AppearanceWindow(settings, ApplyAppearance, ApplyPosition, actions) { Owner = this };
         appearanceWindow.ApplyTheme(AlbumPalette.FromArtwork(paletteArtwork), settings.Theme);
+        appearanceWindow.SetConnectionStatus(spotify.ConnectionMessage);
         appearanceWindow.Closed += (_, _) => { appearanceWindow = null; appearanceBeforePreview = null; };
         appearanceWindow.Show();
     }
@@ -32,7 +41,6 @@ public partial class MainWindow
         if (!settings.AnimationsEnabled) FinishRecordSwapImmediately();
         ApplyPalette(AlbumPalette.FromArtwork(paletteArtwork));
         UpdateRecordSpin(RecordPlaybackActive, force: true);
-        ContextMenu = BuildMenu();
         PositionWindow();
         if (save) settings.Save();
     }

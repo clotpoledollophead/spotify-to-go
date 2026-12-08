@@ -24,17 +24,20 @@ CONTROLS
 - Seek: click or drag the progress outline, then release to jump to that time.
   The center of the widget still works as a drag handle. Seeking is only active
   when Spotify permits it; a song change cancels a gesture on the old song.
-- Appearance: right-click > Appearance to change opacity, width, text size,
-  color theme, vinyl speed, and animations. Changes preview live; Save keeps
-  them and Cancel restores the previous appearance.
-- Right-click: choose width, position, Start with Windows, reconnect, or quit.
-- Tray icon: double-click to open Spotify; right-click for options or to quit.
+- Right-click the widget or tray icon to open Player & appearance in a separate
+  window. Its Player section contains Open Spotify, Reconnect, and Start with
+  Windows. Quit is always available at the bottom.
+- Appearance: change position, opacity, width, text size, color theme, vinyl
+  speed, and animations in that window. Changes preview live; Save keeps them
+  and Cancel restores the previous appearance and position. Startup changes
+  apply immediately and are kept even if you cancel appearance changes.
+- Tray icon: double-click to open Spotify; right-click for Player & appearance.
 
 CONNECTION RECOVERY
 The widget reconnects automatically after transient errors, Spotify restarts,
 and wake from sleep. RETRY means it is reconnecting; hover the status text for
 details. Repeated failures use a short increasing delay to avoid busy retries.
-Right-click > Reconnect forces a fresh connection. Commands that Spotify does
+Right-click, then use Reconnect in the Player section for a fresh connection. Commands that Spotify does
 not confirm are rolled back instead of leaving incorrect progress or state.
 
 REQUIREMENTS AND LIMITS

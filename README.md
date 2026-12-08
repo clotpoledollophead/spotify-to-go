@@ -7,7 +7,7 @@
 
 A small native Windows player strip that shows Spotify's current song, artist, album art, elapsed time, playback state, and live progress directly over your taskbar, with visible play/pause and playback-mode buttons.
 
-Version 1.1.2 keeps the right-click menu above the taskbar with a visible gap. It also gives the player and tray menus a rounded, album-colored finish and brings position and width together in Appearance. Automatic connection recovery, capsule seeking, and saved appearance preferences are included.
+Version 1.1.3 opens a separate Player & appearance window directly on right-click. Open Spotify, reconnect, startup, quit, and all appearance controls are together in this window, with the widget's album-colored glass styling.
 
 Progress wraps clockwise around the capsule, starting at the top center. Its stroke picks a prominent color from the album art and enriches that hue for visibility against the pastel glass. The remaining-duration track uses a faint version of the same color; monochrome covers use slate.
 
@@ -33,9 +33,9 @@ The installer is recommended for friends who want a Start-menu shortcut and a no
 
 For sharing with friends, use the files in `artifacts\releases`:
 
-- `SpotifyToGo-1.1.2-Setup-x64.exe`: normal per-user Windows installer with a Start-menu shortcut, optional desktop shortcut, and uninstaller. No administrator account is needed.
-- `SpotifyToGo-1.1.2-Portable-x64.zip`: unzip into a permanent folder and open `SpotifyToGo.exe`.
-- `SpotifyToGo-1.1.2-SHA256.txt`: checksums for checking downloaded files.
+- `SpotifyToGo-1.1.3-Setup-x64.exe`: normal per-user Windows installer with a Start-menu shortcut, optional desktop shortcut, and uninstaller. No administrator account is needed.
+- `SpotifyToGo-1.1.3-Portable-x64.zip`: unzip into a permanent folder and open `SpotifyToGo.exe`.
+- `SpotifyToGo-1.1.3-SHA256.txt`: checksums for checking downloaded files.
 
 Both packages include the runtime, a friend-facing guide, and third-party notices. They exclude personal settings, logs, source code, and debug symbols. The release is unsigned; Windows may show a publisher or download-reputation warning. These files are ready to send or upload to a file host; no public download URL is created automatically.
 
@@ -43,20 +43,20 @@ Open `artifacts\app\SpotifyToGo.exe`. The published x64 executable includes its 
 
 - **Move:** drag the strip horizontally to a free part of your taskbar.
 - **Seek:** click or drag the capsule's progress outline, then release to seek. While dragging, elapsed time previews the destination. The center still moves the widget. When the progress control has keyboard focus, Left/Right moves five seconds, Ctrl+Left/Right moves fifteen, and Home/End goes to the start/end. Seeking is disabled if Spotify does not allow it, and a song change cancels an old-song gesture.
-- **Appearance:** right-click > **Appearance** (also available from the tray). Preview taskbar position, width, opacity, text size, Album/Neutral/Dark themes, vinyl speed, and animation settings. Both menus follow the selected theme and album palette. Save persists them; Cancel restores the previous appearance. Existing settings files remain compatible.
+- **Appearance:** right-click the widget or tray icon to open **Player & appearance** directly. Preview taskbar position, width, opacity, text size, Album/Neutral/Dark themes, vinyl speed, and animation settings. The window follows the selected theme and album palette. Save persists them; Cancel restores the previous appearance. Existing settings files remain compatible.
 - **Play/pause:** click the play or pause button beside the elapsed time.
 - **Playback mode:** click the mode button to cycle through **repeat this song → repeat playlist → shuffle playlist**. Shuffle also enables playlist repeat. The button reflects changes made in Spotify, and its tooltip describes the current and next modes.
-- **Options:** right-click the strip to open Appearance, reconnect, launch Spotify, manage startup, or quit. Position and width are configured in Appearance.
-- **Start automatically:** enable **Start with Windows** in that menu. This is off by default. Keep the executable in a stable location before enabling it.
-- **Tray icon:** double-click to open Spotify; right-click for player options or to quit. Windows may put the icon under its hidden-icons arrow.
+- **Options:** right-click the strip to open the separate Player & appearance window. Its Player section contains Open Spotify, Reconnect, and Start with Windows; Quit stays available at the bottom. Position and width are configured in the same window.
+- **Start automatically:** enable **Start with Windows** in the Player section. Startup changes apply immediately; Save and Cancel apply to appearance and layout. This is off by default. Keep the executable in a stable location before enabling it.
+- **Tray icon:** double-click to open Spotify; right-click for the same Player & appearance window. Windows may put the icon under its hidden-icons arrow.
 
 ## Taskbar behavior and limits
 
-This is a separate, non-activating window positioned **over the primary horizontal taskbar**. It does not inject code into Explorer, register a legacy deskband, or reserve space among taskbar buttons. It may cover pinned apps on a crowded taskbar; drag it to an empty area or choose the narrower width. It follows taskbar geometry and display scaling, reconnects when Spotify opens or restarts, and hides while a fullscreen app covers that monitor or the taskbar auto-hides. Vertical taskbars are not supported; the tray menu remains available.
+This is a separate, non-activating window positioned **over the primary horizontal taskbar**. It does not inject code into Explorer, register a legacy deskband, or reserve space among taskbar buttons. It may cover pinned apps on a crowded taskbar; drag it to an empty area or choose the narrower width. It follows taskbar geometry and display scaling, reconnects when Spotify opens or restarts, and hides while a fullscreen app covers that monitor or the taskbar auto-hides. Vertical taskbars are not supported; the settings window remains available from the tray.
 
 The widget opts out of Windows Peek fading, so hovering other taskbar thumbnails or desktop previews does not fade it away. This applies only to the widget and does not change Windows' preview settings.
 
-Spotify must publish a Windows media session. If the strip says “Play something in Spotify,” start playback in the Windows app. Browser Spotify sessions are deliberately excluded. If it says “Connection failed,” right-click and choose **Reconnect**. Timing and artwork are supplied by Spotify; missing duration is displayed as an empty progress bar and `–:––`. While playing, progress is interpolated from Spotify's timestamp and corrected by media-session updates. Paused progress stays fixed.
+Spotify must publish a Windows media session. If the strip says “Play something in Spotify,” start playback in the Windows app. Browser Spotify sessions are deliberately excluded. If it says “Connection failed,” right-click and click **Reconnect** in the Player section. Timing and artwork are supplied by Spotify; missing duration is displayed as an empty progress bar and `–:––`. While playing, progress is interpolated from Spotify's timestamp and corrected by media-session updates. Paused progress stays fixed.
 
 Connection errors and hung reads trigger automatic resubscription with a retry delay from 1 to 15 seconds. The widget also resyncs after sleep and stale end-of-track timing. CONNECT, SYNC, and RETRY status labels explain what is happening in their tooltip. A manual Reconnect creates a fresh media connection. Unsupported or unconfirmed seek/playback commands revert their temporary visual state and report the problem.
 

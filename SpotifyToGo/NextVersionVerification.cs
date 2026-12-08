@@ -34,15 +34,33 @@ public partial class MainWindow
             lastSave = save;
             ApplyAppearance(draft, false); // Verification never writes user preferences.
         }
-        var panel = new AppearanceWindow(original, Preview, ApplyPosition) { Owner = this, ShowActivated = false };
+        var click = new System.Windows.Input.MouseButtonEventArgs(System.Windows.Input.Mouse.PrimaryDevice, 0, System.Windows.Input.MouseButton.Right)
+        { RoutedEvent = UIElement.PreviewMouseRightButtonUpEvent };
+        RaiseEvent(click);
+        var firstWindow = appearanceWindow;
+        Check("Right-click opens the separate settings window without a context menu", click.Handled && ContextMenu == null && firstWindow?.IsVisible == true);
+        ShowAppearance();
+        Check("Repeated right-click reuses the open settings window", ReferenceEquals(firstWindow, appearanceWindow));
+        firstWindow!.Close();
+        var opened = 0;
+        var reconnected = 0;
+        var quit = 0;
+        var startupEnabled = true;
+        var startupWrites = 0;
+        var actions = new PlayerActions(() => opened++, () => reconnected++, () => startupEnabled,
+            enabled => { startupWrites++; startupEnabled = enabled; }, () => quit++);
+        var panel = new AppearanceWindow(original, Preview, ApplyPosition, actions) { Owner = this, ShowActivated = false };
         try
         {
             panel.Show();
             await Task.Delay(100);
-            var headers = new List<string>();
-            foreach (var entry in ContextMenu.Items)
-                if (entry is MenuItem item && item.Header is string header) headers.Add(header);
-            Check("Layout controls appear only in Appearance", !headers.Contains("Position on taskbar") && !headers.Contains("Player width") && headers.Exists(h => h.StartsWith("Appearance")));
+            Check("Startup state loads without changing Windows settings", ((CheckBox)panel.FindName("StartupToggle")).IsChecked == true && startupWrites == 0);
+            ((Button)panel.FindName("OpenSpotifyButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            ((Button)panel.FindName("ReconnectButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            ((Button)panel.FindName("QuitPlayerButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Check("Player actions are available in the appearance window", opened == 1 && reconnected == 1 && quit == 1);
+            ((CheckBox)panel.FindName("StartupToggle")).IsChecked = false;
+            Check("Startup applies immediately without saving appearance", !startupEnabled && startupWrites == 1 && callbacks == 0);
             ((ComboBox)panel.FindName("PositionPicker")).SelectedIndex = original.Anchor == "Left" ? 1 : 0;
             Check("Position previews live and clears the old drag offset", settings.Anchor != original.Anchor && settings.Offset == 0 && !lastSave);
             settings.Offset = 17;
@@ -88,18 +106,6 @@ public partial class MainWindow
             Check("Custom theme selector opens a usable dropdown", popup.IsOpen && popup.Child is FrameworkElement);
             Capture((FrameworkElement)popup.Child, Path.ChangeExtension(output, ".dropdown.png"));
             selector.IsDropDownOpen = false;
-            ContextMenu.PlacementTarget = this;
-            ContextMenu.IsOpen = true;
-            await Task.Delay(50);
-            Check("Context menu shares the dark widget theme", ((SolidColorBrush)ContextMenu.FindResource("GlassBase")).Color.R < 40);
-            var menuSource = (System.Windows.Interop.HwndSource)PresentationSource.FromVisual(ContextMenu);
-            var taskbarHandle = Native.FindWindow("Shell_TrayWnd", null);
-            Check("Right-click menu stays at least 24 DIP above the taskbar",
-                Native.GetWindowRect(menuSource.Handle, out var menuBounds) &&
-                Native.GetWindowRect(taskbarHandle, out var taskbarBounds) &&
-                taskbarBounds.Top - menuBounds.Bottom >= 24 * VisualTreeHelper.GetDpi(this).DpiScaleY - 1);
-            Capture(ContextMenu, Path.ChangeExtension(output, ".menu.png"));
-            ContextMenu.IsOpen = false;
             ((Button)panel.FindName("ResetAppearanceButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Check("Appearance reset restores defaults", settings.Theme == "Album" && settings.Width == 270 && settings.BackgroundOpacity == 0.65 && settings.AnimationsEnabled);
             panel.ApplyTheme(AlbumPalette.Default, "Album");
@@ -107,6 +113,7 @@ public partial class MainWindow
             panel.Close();
             Check("Cancel restores the previous appearance", settings.Theme == original.Theme && settings.Width == original.Width && settings.BackgroundOpacity == original.BackgroundOpacity && settings.AnimationsEnabled == original.AnimationsEnabled && !lastSave);
             Check("Cancel restores position and drag offset", settings.Anchor == original.Anchor && settings.Offset == original.Offset);
+            Check("Appearance reset and cancel preserve applied startup choice", !startupEnabled && startupWrites == 1);
 
             var savePanel = new AppearanceWindow(original, Preview, ApplyPosition) { Owner = this, ShowActivated = false };
             try
