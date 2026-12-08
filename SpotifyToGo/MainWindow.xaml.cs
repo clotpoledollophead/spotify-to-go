@@ -88,17 +88,18 @@ public partial class MainWindow : Window, IDisposable
             Visible = true
         };
         tray.DoubleClick += (_, _) => App.OpenSpotify();
-        var trayMenu = new Forms.ContextMenuStrip();
-        trayMenu.Items.Add("Open Spotify", null, (_, _) => App.OpenSpotify());
-        trayMenu.Items.Add("Appearance…", null, (_, _) => Dispatcher.Invoke(ShowAppearance));
-        trayMenu.Items.Add("Show player / options", null, (_, _) => Dispatcher.Invoke(() =>
+        tray.MouseUp += (_, e) =>
         {
-            PositionWindow();
-            ContextMenu.PlacementTarget = this;
-            ContextMenu.IsOpen = true;
-        }));
-        trayMenu.Items.Add("Quit Spotify to go", null, (_, _) => Dispatcher.Invoke(() => System.Windows.Application.Current.Shutdown()));
-        tray.ContextMenuStrip = trayMenu;
+            if (e.Button != Forms.MouseButtons.Right) return;
+            Dispatcher.Invoke(() =>
+            {
+                ContextMenu.PlacementTarget = this;
+                ContextMenu.Placement = PlacementMode.MousePoint;
+                ContextMenu.IsOpen = true;
+                if (PresentationSource.FromVisual(ContextMenu) is HwndSource popupSource)
+                    Native.SetForegroundWindow(popupSource.Handle);
+            });
+        };
         timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
         timer.Tick += OnTick;
         Loaded += async (_, _) =>
@@ -133,47 +134,32 @@ public partial class MainWindow : Window, IDisposable
     private ContextMenu BuildMenu()
     {
         var menu = new ContextMenu();
+        menu.Opened += (_, _) =>
+        {
+            var current = AlbumPalette.FromArtwork(paletteArtwork);
+            GlassTheme.Apply(menu.Resources, current, settings.Theme);
+        };
+        menu.Items.Add(new MenuItem
+        {
+            Header = new TextBlock { Text = "Spotify to go", FontSize = 14, FontWeight = FontWeights.SemiBold },
+            Icon = new System.Windows.Controls.Image { Source = new BitmapImage(new Uri("pack://application:,,,/Assets/Logo.png")), Width = 20, Height = 20 },
+            IsEnabled = false
+        });
+        menu.Items.Add(new Separator { Style = (Style)System.Windows.Application.Current.FindResource(typeof(Separator)) });
         void Add(string label, Action action)
         {
             var item = new MenuItem { Header = label };
+            var glyph = label.StartsWith("Open") ? "\uE8D6" : label.StartsWith("Reconnect") ? "\uE72C" : label.StartsWith("Appearance") ? "\uE790" : "\uE8BB";
+            item.Icon = new TextBlock { Text = glyph, FontFamily = new FontFamily("Segoe MDL2 Assets"), FontSize = 13, VerticalAlignment = VerticalAlignment.Center };
             item.Click += (_, _) => action();
             menu.Items.Add(item);
         }
         Add("Open Spotify", App.OpenSpotify);
         Add("Reconnect", () => spotify.Refresh(true));
         Add("Appearance…", ShowAppearance);
-        menu.Items.Add(new Separator());
-        var positions = new MenuItem { Header = "Position on taskbar" };
-        foreach (var anchor in new[] { "Left", "Center", "Right" })
-        {
-            var item = new MenuItem { Header = anchor, IsCheckable = true, IsChecked = settings.Anchor == anchor };
-            item.Click += (_, _) =>
-            {
-                settings.Anchor = anchor;
-                settings.Offset = 0;
-                SavePreferences();
-                foreach (MenuItem sibling in positions.Items) sibling.IsChecked = ReferenceEquals(sibling, item);
-                PositionWindow();
-            };
-            positions.Items.Add(item);
-        }
-        menu.Items.Add(positions);
-        var sizes = new MenuItem { Header = "Player width" };
-        foreach (var width in new[] { 180, 200, 220, 250, 270, 308, 380 })
-        {
-            var item = new MenuItem { Header = $"{width} px", IsCheckable = true, IsChecked = Math.Abs(settings.Width - width) < 1 };
-            item.Click += (_, _) =>
-            {
-                settings.Width = width;
-                Width = width;
-                SavePreferences();
-                foreach (MenuItem sibling in sizes.Items) sibling.IsChecked = ReferenceEquals(sibling, item);
-                PositionWindow();
-            };
-            sizes.Items.Add(item);
-        }
-        menu.Items.Add(sizes);
+        menu.Items.Add(new Separator { Style = (Style)System.Windows.Application.Current.FindResource(typeof(Separator)) });
         var startup = new MenuItem { Header = "Start with Windows", IsCheckable = true, IsChecked = StartsWithWindows() };
+        startup.Icon = new TextBlock { Text = "\uE7F4", FontFamily = new FontFamily("Segoe MDL2 Assets"), FontSize = 13 };
         startup.Click += (_, _) =>
         {
             try
@@ -185,8 +171,7 @@ public partial class MainWindow : Window, IDisposable
             catch (Exception error) { App.Log(error); startup.IsChecked = StartsWithWindows(); }
         };
         menu.Items.Add(startup);
-        menu.Items.Add(new Separator());
-        menu.Items.Add(new MenuItem { Header = "Drag the player to move it", IsEnabled = false });
+        menu.Items.Add(new Separator { Style = (Style)System.Windows.Application.Current.FindResource(typeof(Separator)) });
         Add("Quit Spotify to go", () => System.Windows.Application.Current.Shutdown());
         return menu;
     }
@@ -265,6 +250,9 @@ public partial class MainWindow : Window, IDisposable
         if (lightText) accent = Color.FromRgb((byte)(accent.R * 0.45 + 255 * 0.55), (byte)(accent.G * 0.45 + 255 * 0.55), (byte)(accent.B * 0.45 + 255 * 0.55));
         ProgressRing.Accent = new SolidColorBrush(accent);
         StylusTip.Fill = ProgressRing.Accent;
+        GlassTheme.Apply(System.Windows.Application.Current.Resources, palette, settings.Theme);
+        if (ContextMenu != null) GlassTheme.Apply(ContextMenu.Resources, palette, settings.Theme);
+        appearanceWindow?.ApplyTheme(palette, settings.Theme);
         UpdateControls();
     }
 

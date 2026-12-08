@@ -48,6 +48,9 @@ internal static class Native
     [DllImport("user32.dll")]
     internal static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static extern bool SetForegroundWindow(IntPtr window);
+    [DllImport("user32.dll")]
     internal static extern IntPtr MonitorFromWindow(IntPtr window, uint flags);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     [return: MarshalAs(UnmanagedType.Bool)]

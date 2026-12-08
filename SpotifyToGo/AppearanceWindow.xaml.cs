@@ -1,5 +1,6 @@
 using System;
 using System.Windows;
+using System.Windows.Input;
 
 namespace SpotifyToGo;
 
@@ -7,18 +8,27 @@ public partial class AppearanceWindow : Window
 {
     private readonly Settings original;
     private readonly Action<Settings, bool> apply;
+    private readonly Action<string, double>? applyPosition;
     private bool ready;
     private bool committed;
+    private bool positionChanged;
 
-    internal AppearanceWindow(Settings settings, Action<Settings, bool> apply)
+    internal AppearanceWindow(Settings settings, Action<Settings, bool> apply, Action<string, double>? applyPosition = null)
     {
         original = settings.Clone();
         this.apply = apply;
+        this.applyPosition = applyPosition;
         InitializeComponent();
+        Height = Math.Min(760, SystemParameters.WorkArea.Height - 24);
         SetControls(original);
         ready = true;
         UpdateLabels();
-        Closed += (_, _) => { if (!committed) apply(original.Clone(), false); };
+        Closed += (_, _) =>
+        {
+            if (committed) return;
+            if (positionChanged) applyPosition?.Invoke(original.Anchor, original.Offset);
+            apply(original.Clone(), false);
+        };
     }
 
     private void SetControls(Settings settings)
@@ -26,6 +36,7 @@ public partial class AppearanceWindow : Window
         var wasReady = ready;
         ready = false;
         ThemePicker.SelectedIndex = settings.Theme switch { "Neutral" => 1, "Dark" => 2, _ => 0 };
+        PositionPicker.SelectedIndex = settings.Anchor switch { "Left" => 0, "Center" => 1, _ => 2 };
         OpacitySlider.Value = settings.BackgroundOpacity * 100;
         WidthSlider.Value = settings.Width;
         TextSizeSlider.Value = settings.TextScale * 100;
@@ -62,9 +73,24 @@ public partial class AppearanceWindow : Window
         UpdateLabels();
         apply(ReadControls(), false);
     }
+    private void OnPositionChanged(object sender, RoutedEventArgs e)
+    {
+        if (!ready) return;
+        positionChanged = true;
+        applyPosition?.Invoke(PositionPicker.SelectedIndex switch { 0 => "Left", 1 => "Center", _ => "Right" }, 0);
+        OnChanged(sender, e);
+    }
+    internal bool PositionEdited => positionChanged;
+    internal void ApplyTheme(AlbumPalette palette, string theme) => GlassTheme.Apply(Resources, palette, theme);
+    private void OnHeaderDrag(object sender, MouseButtonEventArgs e)
+    {
+        if (e.LeftButton == MouseButtonState.Pressed) DragMove();
+    }
     private void OnReset(object sender, RoutedEventArgs e)
     {
         SetControls(new Settings());
+        positionChanged = true;
+        applyPosition?.Invoke("Right", 0);
         UpdateLabels();
         apply(ReadControls(), false);
     }

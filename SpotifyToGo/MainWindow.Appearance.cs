@@ -12,7 +12,8 @@ public partial class MainWindow
     {
         if (appearanceWindow != null) { appearanceWindow.Activate(); return; }
         appearanceBeforePreview = settings.Clone();
-        appearanceWindow = new AppearanceWindow(settings, ApplyAppearance) { Owner = this };
+        appearanceWindow = new AppearanceWindow(settings, ApplyAppearance, ApplyPosition) { Owner = this };
+        appearanceWindow.ApplyTheme(AlbumPalette.FromArtwork(paletteArtwork), settings.Theme);
         appearanceWindow.Closed += (_, _) => { appearanceWindow = null; appearanceBeforePreview = null; };
         appearanceWindow.Show();
     }
@@ -40,7 +41,19 @@ public partial class MainWindow
     {
         var persisted = settings.Clone();
         if (appearanceBeforePreview != null) persisted.CopyAppearanceFrom(appearanceBeforePreview);
+        if (appearanceBeforePreview != null && appearanceWindow?.PositionEdited == true)
+        {
+            persisted.Anchor = appearanceBeforePreview.Anchor;
+            persisted.Offset = appearanceBeforePreview.Offset;
+        }
         persisted.Save();
+    }
+
+    private void ApplyPosition(string anchor, double offset)
+    {
+        settings.Anchor = anchor;
+        settings.Offset = offset;
+        PositionWindow();
     }
 
     private void FinishRecordSwapImmediately()

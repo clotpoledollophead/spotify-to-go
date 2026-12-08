@@ -7,7 +7,7 @@
 
 A small native Windows player strip that shows Spotify's current song, artist, album art, elapsed time, playback state, and live progress directly over your taskbar, with visible play/pause and playback-mode buttons.
 
-Version 1.1 adds automatic connection recovery, interactive seeking around the capsule, and an appearance panel with live preview and saved preferences.
+Version 1.1.1 gives the player and tray menus a rounded, album-colored finish and brings position and width together in Appearance. Automatic connection recovery, capsule seeking, and saved appearance preferences are included.
 
 Progress wraps clockwise around the capsule, starting at the top center. Its stroke picks a prominent color from the album art and enriches that hue for visibility against the pastel glass. The remaining-duration track uses a faint version of the same color; monochrome covers use slate.
 
@@ -33,9 +33,9 @@ The installer is recommended for friends who want a Start-menu shortcut and a no
 
 For sharing with friends, use the files in `artifacts\releases`:
 
-- `SpotifyToGo-1.1.0-Setup-x64.exe`: normal per-user Windows installer with a Start-menu shortcut, optional desktop shortcut, and uninstaller. No administrator account is needed.
-- `SpotifyToGo-1.1.0-Portable-x64.zip`: unzip into a permanent folder and open `SpotifyToGo.exe`.
-- `SpotifyToGo-1.1.0-SHA256.txt`: checksums for checking downloaded files.
+- `SpotifyToGo-1.1.1-Setup-x64.exe`: normal per-user Windows installer with a Start-menu shortcut, optional desktop shortcut, and uninstaller. No administrator account is needed.
+- `SpotifyToGo-1.1.1-Portable-x64.zip`: unzip into a permanent folder and open `SpotifyToGo.exe`.
+- `SpotifyToGo-1.1.1-SHA256.txt`: checksums for checking downloaded files.
 
 Both packages include the runtime, a friend-facing guide, and third-party notices. They exclude personal settings, logs, source code, and debug symbols. The release is unsigned; Windows may show a publisher or download-reputation warning. These files are ready to send or upload to a file host; no public download URL is created automatically.
 
@@ -43,10 +43,10 @@ Open `artifacts\app\SpotifyToGo.exe`. The published x64 executable includes its 
 
 - **Move:** drag the strip horizontally to a free part of your taskbar.
 - **Seek:** click or drag the capsule's progress outline, then release to seek. While dragging, elapsed time previews the destination. The center still moves the widget. When the progress control has keyboard focus, Left/Right moves five seconds, Ctrl+Left/Right moves fifteen, and Home/End goes to the start/end. Seeking is disabled if Spotify does not allow it, and a song change cancels an old-song gesture.
-- **Appearance:** right-click > **Appearance** (also available from the tray). Preview opacity, width, text size, Album/Neutral/Dark themes, vinyl speed, and animation settings. Save persists them; Cancel restores the previous appearance. Existing settings files remain compatible.
+- **Appearance:** right-click > **Appearance** (also available from the tray). Preview taskbar position, width, opacity, text size, Album/Neutral/Dark themes, vinyl speed, and animation settings. Both menus follow the selected theme and album palette. Save persists them; Cancel restores the previous appearance. Existing settings files remain compatible.
 - **Play/pause:** click the play or pause button beside the elapsed time.
 - **Playback mode:** click the mode button to cycle through **repeat this song → repeat playlist → shuffle playlist**. Shuffle also enables playlist repeat. The button reflects changes made in Spotify, and its tooltip describes the current and next modes.
-- **Options:** right-click the strip to choose left/center/right placement, change its width, reconnect, or quit.
+- **Options:** right-click the strip to open Appearance, reconnect, launch Spotify, manage startup, or quit. Position and width are configured in Appearance.
 - **Start automatically:** enable **Start with Windows** in that menu. This is off by default. Keep the executable in a stable location before enabling it.
 - **Tray icon:** double-click to open Spotify; right-click for player options or to quit. Windows may put the icon under its hidden-icons arrow.
 

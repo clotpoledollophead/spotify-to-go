@@ -34,11 +34,18 @@ public partial class MainWindow
             lastSave = save;
             ApplyAppearance(draft, false); // Verification never writes user preferences.
         }
-        var panel = new AppearanceWindow(original, Preview) { Owner = this, ShowActivated = false };
+        var panel = new AppearanceWindow(original, Preview, ApplyPosition) { Owner = this, ShowActivated = false };
         try
         {
             panel.Show();
             await Task.Delay(100);
+            var headers = new List<string>();
+            foreach (var entry in ContextMenu.Items)
+                if (entry is MenuItem item && item.Header is string header) headers.Add(header);
+            Check("Layout controls appear only in Appearance", !headers.Contains("Position on taskbar") && !headers.Contains("Player width") && headers.Exists(h => h.StartsWith("Appearance")));
+            ((ComboBox)panel.FindName("PositionPicker")).SelectedIndex = original.Anchor == "Left" ? 1 : 0;
+            Check("Position previews live and clears the old drag offset", settings.Anchor != original.Anchor && settings.Offset == 0 && !lastSave);
+            settings.Offset = 17;
             ((Slider)panel.FindName("OpacitySlider")).Value = 85;
             Check("Opacity previews live without saving", callbacks > 0 && !lastSave && Math.Abs(((SolidColorBrush)Surface.Background).Color.A - 217) <= 1);
             ((ComboBox)panel.FindName("ThemePicker")).SelectedIndex = 2;
@@ -48,6 +55,7 @@ public partial class MainWindow
             Check("Vinyl speed updates without restarting the animation", Math.Abs(recordClock.Controller!.SpeedRatio - 2) < 0.001);
             ((Slider)panel.FindName("TextSizeSlider")).Value = 110;
             Check("Text size previews on the widget", Math.Abs(TrackTitle.FontSize - 12.65) < 0.01);
+            Check("Changing appearance preserves a newly dragged position", settings.Offset == 17);
             ((CheckBox)panel.FindName("AnimationsToggle")).IsChecked = false;
             demoPlaying = true;
             UpdateRecordSpin(true);
@@ -57,30 +65,51 @@ public partial class MainWindow
             UpdateRecordArtwork("preview-second", null, true);
             Check("Reduced motion changes records without sliding", !recordSwapping && recordSwapCount == count && RecordSlide.X == 0);
             panel.UpdateLayout();
-            var root = (FrameworkElement)panel.Content;
-            var bitmap = new RenderTargetBitmap((int)Math.Ceiling((root.ActualWidth + 44) * 2), (int)Math.Ceiling((root.ActualHeight + 44) * 2), 192, 192, PixelFormats.Pbgra32);
-            var drawing = new DrawingVisual();
-            using (var context = drawing.RenderOpen())
+            void Capture(FrameworkElement visual, string path)
             {
-                context.DrawRectangle(panel.Background, null, new Rect(0, 0, root.ActualWidth + 44, root.ActualHeight + 44));
-                context.DrawRectangle(new VisualBrush(root), null, new Rect(22, 22, root.ActualWidth, root.ActualHeight));
+                visual.UpdateLayout();
+                var bitmap = new RenderTargetBitmap((int)Math.Ceiling(visual.ActualWidth * 2), (int)Math.Ceiling(visual.ActualHeight * 2), 192, 192, PixelFormats.Pbgra32);
+                var drawing = new DrawingVisual();
+                using (var context = drawing.RenderOpen())
+                    context.DrawRectangle(new VisualBrush(visual), null, new Rect(0, 0, visual.ActualWidth, visual.ActualHeight));
+                bitmap.Render(drawing);
+                var encoder = new PngBitmapEncoder();
+                encoder.Frames.Add(BitmapFrame.Create(bitmap));
+                using var file = File.Create(path);
+                encoder.Save(file);
             }
-            bitmap.Render(drawing);
-            var encoder = new PngBitmapEncoder();
-            encoder.Frames.Add(BitmapFrame.Create(bitmap));
-            using (var file = File.Create(Path.ChangeExtension(output, ".png"))) encoder.Save(file);
+            panel.ApplyTheme(AlbumPalette.Default, "Dark");
+            Check("Appearance uses the widget's dark text palette", ((SolidColorBrush)panel.FindResource("GlassText")).Color.R == 243);
+            Capture((FrameworkElement)panel.Content, Path.ChangeExtension(output, ".png"));
+            var selector = (ComboBox)panel.FindName("ThemePicker");
+            selector.IsDropDownOpen = true;
+            await Task.Delay(50);
+            var popup = (System.Windows.Controls.Primitives.Popup)selector.Template.FindName("PART_Popup", selector);
+            Check("Custom theme selector opens a usable dropdown", popup.IsOpen && popup.Child is FrameworkElement);
+            Capture((FrameworkElement)popup.Child, Path.ChangeExtension(output, ".dropdown.png"));
+            selector.IsDropDownOpen = false;
+            ContextMenu.PlacementTarget = this;
+            ContextMenu.IsOpen = true;
+            await Task.Delay(50);
+            Check("Context menu shares the dark widget theme", ((SolidColorBrush)ContextMenu.FindResource("GlassBase")).Color.R < 40);
+            Capture(ContextMenu, Path.ChangeExtension(output, ".menu.png"));
+            ContextMenu.IsOpen = false;
             ((Button)panel.FindName("ResetAppearanceButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Check("Appearance reset restores defaults", settings.Theme == "Album" && settings.Width == 270 && settings.BackgroundOpacity == 0.65 && settings.AnimationsEnabled);
+            panel.ApplyTheme(AlbumPalette.Default, "Album");
+            Capture((FrameworkElement)panel.Content, Path.ChangeExtension(output, ".light.png"));
             panel.Close();
             Check("Cancel restores the previous appearance", settings.Theme == original.Theme && settings.Width == original.Width && settings.BackgroundOpacity == original.BackgroundOpacity && settings.AnimationsEnabled == original.AnimationsEnabled && !lastSave);
+            Check("Cancel restores position and drag offset", settings.Anchor == original.Anchor && settings.Offset == original.Offset);
 
-            var savePanel = new AppearanceWindow(original, Preview) { Owner = this, ShowActivated = false };
+            var savePanel = new AppearanceWindow(original, Preview, ApplyPosition) { Owner = this, ShowActivated = false };
             try
             {
                 savePanel.Show();
+                ((ComboBox)savePanel.FindName("PositionPicker")).SelectedIndex = 1;
                 ((Slider)savePanel.FindName("WidthSlider")).Value = 300;
                 ((Button)savePanel.FindName("SaveAppearanceButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                Check("Save commits the preview instead of reverting it", lastSave && settings.Width == 300);
+                Check("Save commits the preview instead of reverting it", lastSave && settings.Width == 300 && settings.Anchor == "Center" && settings.Offset == 0);
             }
             finally { savePanel.Close(); }
 
@@ -106,6 +135,7 @@ public partial class MainWindow
         finally
         {
             panel.Close();
+            ApplyPosition(original.Anchor, original.Offset);
             ApplyAppearance(original, false);
         }
 
