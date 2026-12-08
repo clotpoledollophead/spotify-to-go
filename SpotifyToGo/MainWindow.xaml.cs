@@ -148,7 +148,7 @@ public partial class MainWindow : Window, IDisposable
                 return new[]
                 {
                     new CustomPopupPlacement(
-                        new System.Windows.Point((playerSize.Width - menuSize.Width) / 2, taskbarTop - menuSize.Height - 8),
+                        new System.Windows.Point((playerSize.Width - menuSize.Width) / 2, taskbarTop - menuSize.Height - 24),
                         PopupPrimaryAxis.None)
                 };
             }
