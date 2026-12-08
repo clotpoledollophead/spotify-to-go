@@ -92,6 +92,11 @@ public partial class MainWindow
             ContextMenu.IsOpen = true;
             await Task.Delay(50);
             Check("Context menu shares the dark widget theme", ((SolidColorBrush)ContextMenu.FindResource("GlassBase")).Color.R < 40);
+            var menuSource = (System.Windows.Interop.HwndSource)PresentationSource.FromVisual(ContextMenu);
+            var taskbarHandle = Native.FindWindow("Shell_TrayWnd", null);
+            Check("Right-click menu stays above the taskbar with a visible gap",
+                Native.GetWindowRect(menuSource.Handle, out var menuBounds) &&
+                Native.GetWindowRect(taskbarHandle, out var taskbarBounds) && menuBounds.Bottom < taskbarBounds.Top);
             Capture(ContextMenu, Path.ChangeExtension(output, ".menu.png"));
             ContextMenu.IsOpen = false;
             ((Button)panel.FindName("ResetAppearanceButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));

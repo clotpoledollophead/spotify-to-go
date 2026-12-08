@@ -94,7 +94,7 @@ public partial class MainWindow : Window, IDisposable
             Dispatcher.Invoke(() =>
             {
                 ContextMenu.PlacementTarget = this;
-                ContextMenu.Placement = PlacementMode.MousePoint;
+                ContextMenu.Placement = PlacementMode.Custom;
                 ContextMenu.IsOpen = true;
                 if (PresentationSource.FromVisual(ContextMenu) is HwndSource popupSource)
                     Native.SetForegroundWindow(popupSource.Handle);
@@ -133,7 +133,26 @@ public partial class MainWindow : Window, IDisposable
 
     private ContextMenu BuildMenu()
     {
-        var menu = new ContextMenu();
+        var menu = new ContextMenu
+        {
+            PlacementTarget = this,
+            Placement = PlacementMode.Custom,
+            CustomPopupPlacementCallback = (menuSize, playerSize, _) =>
+            {
+                // WPF otherwise positions near the pointer, which is inside the
+                // taskbar. Anchor the entire popup above its actual top edge.
+                var taskbarTop = 0d;
+                var taskbar = Native.FindWindow("Shell_TrayWnd", null);
+                if (Native.GetWindowRect(taskbar, out var bounds) && bounds.Width > bounds.Height)
+                    taskbarTop = PointFromScreen(new System.Windows.Point(bounds.Left, bounds.Top)).Y;
+                return new[]
+                {
+                    new CustomPopupPlacement(
+                        new System.Windows.Point((playerSize.Width - menuSize.Width) / 2, taskbarTop - menuSize.Height - 8),
+                        PopupPrimaryAxis.None)
+                };
+            }
+        };
         menu.Opened += (_, _) =>
         {
             var current = AlbumPalette.FromArtwork(paletteArtwork);

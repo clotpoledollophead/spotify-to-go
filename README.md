@@ -7,7 +7,7 @@
 
 A small native Windows player strip that shows Spotify's current song, artist, album art, elapsed time, playback state, and live progress directly over your taskbar, with visible play/pause and playback-mode buttons.
 
-Version 1.1.1 gives the player and tray menus a rounded, album-colored finish and brings position and width together in Appearance. Automatic connection recovery, capsule seeking, and saved appearance preferences are included.
+Version 1.1.2 keeps the right-click menu above the taskbar with a visible gap. It also gives the player and tray menus a rounded, album-colored finish and brings position and width together in Appearance. Automatic connection recovery, capsule seeking, and saved appearance preferences are included.
 
 Progress wraps clockwise around the capsule, starting at the top center. Its stroke picks a prominent color from the album art and enriches that hue for visibility against the pastel glass. The remaining-duration track uses a faint version of the same color; monochrome covers use slate.
 
@@ -33,9 +33,9 @@ The installer is recommended for friends who want a Start-menu shortcut and a no
 
 For sharing with friends, use the files in `artifacts\releases`:
 
-- `SpotifyToGo-1.1.1-Setup-x64.exe`: normal per-user Windows installer with a Start-menu shortcut, optional desktop shortcut, and uninstaller. No administrator account is needed.
-- `SpotifyToGo-1.1.1-Portable-x64.zip`: unzip into a permanent folder and open `SpotifyToGo.exe`.
-- `SpotifyToGo-1.1.1-SHA256.txt`: checksums for checking downloaded files.
+- `SpotifyToGo-1.1.2-Setup-x64.exe`: normal per-user Windows installer with a Start-menu shortcut, optional desktop shortcut, and uninstaller. No administrator account is needed.
+- `SpotifyToGo-1.1.2-Portable-x64.zip`: unzip into a permanent folder and open `SpotifyToGo.exe`.
+- `SpotifyToGo-1.1.2-SHA256.txt`: checksums for checking downloaded files.
 
 Both packages include the runtime, a friend-facing guide, and third-party notices. They exclude personal settings, logs, source code, and debug symbols. The release is unsigned; Windows may show a publisher or download-reputation warning. These files are ready to send or upload to a file host; no public download URL is created automatically.
 
