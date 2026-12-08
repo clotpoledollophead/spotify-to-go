@@ -39,6 +39,9 @@ public partial class MainWindow : Window, IDisposable
     private bool commandBusy;
     private readonly AnimationClock recordClock;
     private bool recordSpinning;
+    private bool stylusEngaged;
+    private bool seekBusy;
+    private string seekTrackKey = "";
     private bool recordSwapping;
     private string? recordTrackKey;
     private string? nextRecordTrackKey;
@@ -63,20 +66,31 @@ public partial class MainWindow : Window, IDisposable
         RecordRotation.ApplyAnimationClock(RotateTransform.AngleProperty, recordClock);
         recordClock.Controller?.Begin();
         recordClock.Controller?.Pause();
+        ProgressRing.SeekStarted += () => seekTrackKey = spotify.TrackKey;
+        ProgressRing.SeekPreview += value =>
+        {
+            Elapsed.Text = PlaybackMath.Format(TimeSpan.FromSeconds(value * (spotify.End - spotify.Start).TotalSeconds));
+            PlaybackState.Text = "SEEK";
+        };
+        ProgressRing.SeekCanceled += UpdateProgress;
+        ProgressRing.SeekRequested += OnSeekRequested;
         Width = settings.Width;
         spotify.Changed += UpdateTrack;
+        spotify.Notice += OnSessionNotice;
+        if (!demo) SystemEvents.PowerModeChanged += OnPowerModeChanged;
         SourceInitialized += OnSourceInitialized;
         Closed += (_, _) => System.Windows.Application.Current.Shutdown();
         ContextMenu = BuildMenu();
         tray = new Forms.NotifyIcon
         {
-            Icon = System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath!) ?? System.Drawing.SystemIcons.Application,
+            Icon = App.LoadTrayIcon(),
             Text = "Spotify to go",
             Visible = true
         };
         tray.DoubleClick += (_, _) => App.OpenSpotify();
         var trayMenu = new Forms.ContextMenuStrip();
         trayMenu.Items.Add("Open Spotify", null, (_, _) => App.OpenSpotify());
+        trayMenu.Items.Add("Appearance…", null, (_, _) => Dispatcher.Invoke(ShowAppearance));
         trayMenu.Items.Add("Show player / options", null, (_, _) => Dispatcher.Invoke(() =>
         {
             PositionWindow();
@@ -95,6 +109,7 @@ public partial class MainWindow : Window, IDisposable
             else ShowDemo();
             timer.Start();
         };
+        ApplyAppearance(settings.Clone(), false);
     }
 
     private void OnSourceInitialized(object? sender, EventArgs e)
@@ -126,6 +141,7 @@ public partial class MainWindow : Window, IDisposable
         }
         Add("Open Spotify", App.OpenSpotify);
         Add("Reconnect", () => spotify.Refresh(true));
+        Add("Appearance…", ShowAppearance);
         menu.Items.Add(new Separator());
         var positions = new MenuItem { Header = "Position on taskbar" };
         foreach (var anchor in new[] { "Left", "Center", "Right" })
@@ -135,7 +151,7 @@ public partial class MainWindow : Window, IDisposable
             {
                 settings.Anchor = anchor;
                 settings.Offset = 0;
-                settings.Save();
+                SavePreferences();
                 foreach (MenuItem sibling in positions.Items) sibling.IsChecked = ReferenceEquals(sibling, item);
                 PositionWindow();
             };
@@ -150,7 +166,7 @@ public partial class MainWindow : Window, IDisposable
             {
                 settings.Width = width;
                 Width = width;
-                settings.Save();
+                SavePreferences();
                 foreach (MenuItem sibling in sizes.Items) sibling.IsChecked = ReferenceEquals(sibling, item);
                 PositionWindow();
             };
@@ -203,7 +219,12 @@ public partial class MainWindow : Window, IDisposable
             paletteArtwork = spotify.Artwork;
             ApplyPalette(AlbumPalette.FromArtwork(paletteArtwork));
         }
-        PlaybackState.Text = spotify.Failed ? "OFFLINE" : !spotify.Connected ? "READY" : spotify.Playing ? "PLAYING" : "PAUSED";
+        PlaybackState.Text = ProgressRing.IsSeeking ? "SEEK" : spotify.ConnectionState switch
+        {
+            "Connected" => spotify.Playing ? "PLAYING" : "PAUSED",
+            "Connecting" => "CONNECT", "Reconnecting" => "RETRY", "Syncing" => "SYNC", _ => "READY"
+        };
+        PlaybackState.ToolTip = spotify.ConnectionMessage;
         UpdateControls();
         var label = spotify.Connected ? $"{spotify.Title} — {spotify.Artist}" : "Spotify to go · Play something in Spotify";
         System.Windows.Automation.AutomationProperties.SetName(this, label);
@@ -217,6 +238,9 @@ public partial class MainWindow : Window, IDisposable
 
     private void UpdateProgress()
     {
+        if (disposed) return;
+        if (ProgressRing.IsSeeking && seekTrackKey != spotify.TrackKey) ProgressRing.CancelSeek();
+        if (ProgressRing.IsSeeking || seekBusy) return;
         var position = spotify.Position;
         fraction = PlaybackMath.Fraction(position, spotify.Start, spotify.End);
         Elapsed.Text = spotify.End > spotify.Start ? PlaybackMath.Format(position - spotify.Start) : "–:––";
@@ -225,23 +249,47 @@ public partial class MainWindow : Window, IDisposable
 
     private void ApplyPalette(AlbumPalette palette)
     {
-        Surface.Background = new SolidColorBrush(palette.Background);
-        ProgressRing.Accent = new SolidColorBrush(palette.Accent);
+        var color = settings.Theme switch
+        {
+            "Neutral" => Color.FromRgb(218, 225, 231),
+            "Dark" => Color.FromRgb(30, 35, 44), _ => palette.Background
+        };
+        color.A = (byte)Math.Round(settings.BackgroundOpacity * 255);
+        Surface.Background = new SolidColorBrush(color);
+        var lightText = settings.Theme == "Dark" || settings.BackgroundOpacity < 0.55;
+        var primary = new SolidColorBrush(lightText ? Color.FromRgb(244, 246, 245) : Color.FromRgb(32, 41, 51));
+        var secondary = new SolidColorBrush(lightText ? Color.FromRgb(216, 224, 219) : Color.FromRgb(53, 66, 77));
+        TrackTitle.Foreground = PlayPauseButton.Foreground = ModeButton.Foreground = primary;
+        TrackArtist.Foreground = Elapsed.Foreground = PlaybackState.Foreground = secondary;
+        var accent = palette.Accent;
+        if (lightText) accent = Color.FromRgb((byte)(accent.R * 0.45 + 255 * 0.55), (byte)(accent.G * 0.45 + 255 * 0.55), (byte)(accent.B * 0.45 + 255 * 0.55));
+        ProgressRing.Accent = new SolidColorBrush(accent);
         StylusTip.Fill = ProgressRing.Accent;
         UpdateControls();
     }
 
-    private void UpdateRecordSpin(bool playing)
+    private void UpdateRecordSpin(bool playing, bool force = false)
     {
-        var shouldSpin = playing && !recordSwapping;
-        if (recordSpinning == shouldSpin) return;
-        recordSpinning = shouldSpin;
-        if (shouldSpin) recordClock.Controller?.Resume();
-        else recordClock.Controller?.Pause();
+        var engaged = playing && !recordSwapping;
+        var shouldSpin = engaged && settings.AnimationsEnabled;
+        if (recordSpinning != shouldSpin || force)
+        {
+            recordSpinning = shouldSpin;
+            if (shouldSpin) recordClock.Controller?.Resume();
+            else recordClock.Controller?.Pause();
+        }
+        if (stylusEngaged == engaged && !force) return;
+        stylusEngaged = engaged;
+        if (!settings.AnimationsEnabled)
+        {
+            StylusRotation.BeginAnimation(RotateTransform.AngleProperty, null);
+            StylusRotation.Angle = engaged ? 0 : -35;
+            return;
+        }
         StylusRotation.BeginAnimation(RotateTransform.AngleProperty, new DoubleAnimation
         {
             From = StylusRotation.Angle,
-            To = shouldSpin ? 0 : -35,
+            To = engaged ? 0 : -35,
             Duration = TimeSpan.FromMilliseconds(StylusMoveMilliseconds),
             EasingFunction = new CubicEase { EasingMode = EasingMode.EaseInOut }
         });
@@ -266,6 +314,13 @@ public partial class MainWindow : Window, IDisposable
         if (string.IsNullOrEmpty(key)) return;
         nextRecordTrackKey = key;
         nextRecordArtwork = artwork;
+        if (!settings.AnimationsEnabled)
+        {
+            FinishRecordSwapImmediately();
+            recordTrackKey = key;
+            ArtworkBrush.ImageSource = artwork;
+            return;
+        }
         if (recordTrackKey == null)
         {
             // Initial connection loads directly; only actual song changes swap records.
@@ -352,11 +407,14 @@ public partial class MainWindow : Window, IDisposable
 
     private void UpdateControls()
     {
-        PlayPauseButton.IsEnabled = !commandBusy && spotify.CanPlayPause;
+        PlayPauseButton.IsEnabled = !commandBusy && !seekBusy && spotify.CanPlayPause;
         PlayPauseGlyph.Text = spotify.Playing ? "\uE769" : "\uE768";
         PlayPauseButton.ToolTip = spotify.Connected ? spotify.Playing ? "Pause" : "Play" : "Play something in Spotify";
         System.Windows.Automation.AutomationProperties.SetName(PlayPauseButton, spotify.Playing ? "Pause Spotify" : "Play Spotify");
-        ModeButton.IsEnabled = !commandBusy && spotify.CanChangeMode;
+        ModeButton.IsEnabled = !commandBusy && !seekBusy && spotify.CanChangeMode;
+        ProgressRing.DurationSeconds = Math.Max(0, (spotify.End - spotify.Start).TotalSeconds);
+        ProgressRing.CanSeek = !commandBusy && !seekBusy && spotify.CanSeek;
+        if (!ProgressRing.CanSeek) ProgressRing.ToolTip = spotify.Connected ? "Spotify is not allowing seeking for this track." : spotify.ConnectionMessage;
         ModeGlyph.Text = spotify.Mode switch { "Song" => "\uE8ED", "Shuffle" => "\uE8B1", _ => "\uE8EE" };
         var description = spotify.Mode switch
         {
@@ -377,13 +435,38 @@ public partial class MainWindow : Window, IDisposable
         try
         {
             if (!await command())
-                tray.ShowBalloonTip(2500, "Spotify to go", "Spotify did not accept the command. Try again in a moment.", Forms.ToolTipIcon.Info);
+                OnSessionNotice(string.IsNullOrEmpty(spotify.LastCommandError) ? "Spotify did not accept the command. Try again in a moment." : spotify.LastCommandError);
         }
         finally { commandBusy = false; UpdateControls(); }
     }
 
     private async void OnPlayPause(object sender, RoutedEventArgs e) => await RunCommandAsync(spotify.TogglePlaybackAsync);
     private async void OnCycleMode(object sender, RoutedEventArgs e) => await RunCommandAsync(spotify.CycleModeAsync);
+
+    private async void OnSeekRequested(double fraction)
+    {
+        var key = seekTrackKey;
+        if (disposed || commandBusy || seekBusy || key != spotify.TrackKey) { UpdateProgress(); return; }
+        seekBusy = true;
+        UpdateControls();
+        try
+        {
+            if (!await spotify.SeekAsync(fraction, key) && !disposed && key == spotify.TrackKey)
+                OnSessionNotice(string.IsNullOrEmpty(spotify.LastCommandError) ? "Seeking is unavailable for this track." : spotify.LastCommandError);
+        }
+        finally { seekBusy = false; if (!disposed) { UpdateControls(); UpdateProgress(); } }
+    }
+
+    private void OnSessionNotice(string message)
+    {
+        if (disposed) return;
+        tray.ShowBalloonTip(3000, "Spotify to go", message, Forms.ToolTipIcon.Info);
+    }
+
+    private void OnPowerModeChanged(object sender, PowerModeChangedEventArgs e)
+    {
+        if (e.Mode == PowerModes.Resume) Dispatcher.BeginInvoke(() => { if (!disposed) spotify.Refresh(true); });
+    }
 
     private void PositionWindow()
     {
@@ -428,7 +511,7 @@ public partial class MainWindow : Window, IDisposable
 
     private void OnDragMove(object sender, System.Windows.Input.MouseEventArgs e)
     {
-        if (Surface.ActualWidth > 0)
+        if (settings.AnimationsEnabled && Surface.ActualWidth > 0)
         {
             var pointer = e.GetPosition(Surface);
             var light = new System.Windows.Point(Math.Clamp(pointer.X / Surface.ActualWidth, 0, 1), 0.12);
@@ -448,7 +531,7 @@ public partial class MainWindow : Window, IDisposable
         if (!dragging) return;
         dragging = false;
         ReleaseMouseCapture();
-        settings.Save();
+        SavePreferences();
         PositionWindow();
     }
 
@@ -475,6 +558,7 @@ public partial class MainWindow : Window, IDisposable
             {
                 CapturedAt = DateTimeOffset.UtcNow,
                 spotify.Connected, spotify.Playing,
+                spotify.ConnectionState, spotify.ConnectionMessage, spotify.CanSeek,
                 ConfirmedPlaying = spotify.ConfirmedPlaying,
                 Title = TrackTitle.Text, Artist = TrackArtist.Text,
                 PositionSeconds = spotify.Position.TotalSeconds,
@@ -509,6 +593,9 @@ public partial class MainWindow : Window, IDisposable
     {
         if (disposed) return;
         disposed = true;
+        appearanceWindow?.Close();
+        ProgressRing.CancelSeek();
+        if (!demo) SystemEvents.PowerModeChanged -= OnPowerModeChanged;
         timer.Stop();
         recordSwapCancellation?.Cancel();
         recordSwapCancellation = null;
@@ -517,6 +604,7 @@ public partial class MainWindow : Window, IDisposable
         RecordRotation.ApplyAnimationClock(RotateTransform.AngleProperty, null);
         StylusRotation.BeginAnimation(RotateTransform.AngleProperty, null);
         spotify.Changed -= UpdateTrack;
+        spotify.Notice -= OnSessionNotice;
         spotify.Dispose();
         tray.Visible = false;
         tray.ContextMenuStrip?.Dispose();

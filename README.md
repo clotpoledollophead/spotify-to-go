@@ -1,6 +1,13 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/logo-lockup-dark.svg">
+  <img src="docs/assets/logo-lockup-light.svg" alt="Spotify to go" width="460">
+</picture>
+
 # Spotify to go
 
 A small native Windows player strip that shows Spotify's current song, artist, album art, elapsed time, playback state, and live progress directly over your taskbar, with visible play/pause and playback-mode buttons.
+
+Version 1.1 adds automatic connection recovery, interactive seeking around the capsule, and an appearance panel with live preview and saved preferences.
 
 Progress wraps clockwise around the capsule, starting at the top center. Its stroke picks a prominent color from the album art and enriches that hue for visibility against the pastel glass. The remaining-duration track uses a faint version of the same color; monochrome covers use slate.
 
@@ -20,22 +27,23 @@ The player has an iPhone-inspired glass capsule with a soft pastel tint from the
 
 Get the [latest release](https://github.com/clotpoledollophead/spotify-to-go/releases/latest):
 
-- [Windows installer](https://github.com/clotpoledollophead/spotify-to-go/releases/latest/download/SpotifyToGo-1.0.0-Setup-x64.exe)
-- [Portable ZIP](https://github.com/clotpoledollophead/spotify-to-go/releases/latest/download/SpotifyToGo-1.0.0-Portable-x64.zip)
+Choose the **Setup-x64.exe** installer or **Portable-x64.zip** asset on the release page. The latest locally built version can be newer than the currently published release.
 
 The installer is recommended for friends who want a Start-menu shortcut and a normal uninstall option. The portable version can be extracted and run directly.
 
 For sharing with friends, use the files in `artifacts\releases`:
 
-- `SpotifyToGo-1.0.0-Setup-x64.exe`: normal per-user Windows installer with a Start-menu shortcut, optional desktop shortcut, and uninstaller. No administrator account is needed.
-- `SpotifyToGo-1.0.0-Portable-x64.zip`: unzip into a permanent folder and open `SpotifyToGo.exe`.
-- `SpotifyToGo-1.0.0-SHA256.txt`: checksums for checking downloaded files.
+- `SpotifyToGo-1.1.0-Setup-x64.exe`: normal per-user Windows installer with a Start-menu shortcut, optional desktop shortcut, and uninstaller. No administrator account is needed.
+- `SpotifyToGo-1.1.0-Portable-x64.zip`: unzip into a permanent folder and open `SpotifyToGo.exe`.
+- `SpotifyToGo-1.1.0-SHA256.txt`: checksums for checking downloaded files.
 
 Both packages include the runtime, a friend-facing guide, and third-party notices. They exclude personal settings, logs, source code, and debug symbols. The release is unsigned; Windows may show a publisher or download-reputation warning. These files are ready to send or upload to a file host; no public download URL is created automatically.
 
 Open `artifacts\app\SpotifyToGo.exe`. The published x64 executable includes its .NET runtime; there is nothing else to install. Open Spotify for Windows and play a track. The strip automatically connects to Spotify's Windows media session without a Spotify login, developer account, API key, or Premium requirement.
 
 - **Move:** drag the strip horizontally to a free part of your taskbar.
+- **Seek:** click or drag the capsule's progress outline, then release to seek. While dragging, elapsed time previews the destination. The center still moves the widget. When the progress control has keyboard focus, Left/Right moves five seconds, Ctrl+Left/Right moves fifteen, and Home/End goes to the start/end. Seeking is disabled if Spotify does not allow it, and a song change cancels an old-song gesture.
+- **Appearance:** right-click > **Appearance** (also available from the tray). Preview opacity, width, text size, Album/Neutral/Dark themes, vinyl speed, and animation settings. Save persists them; Cancel restores the previous appearance. Existing settings files remain compatible.
 - **Play/pause:** click the play or pause button beside the elapsed time.
 - **Playback mode:** click the mode button to cycle through **repeat this song → repeat playlist → shuffle playlist**. Shuffle also enables playlist repeat. The button reflects changes made in Spotify, and its tooltip describes the current and next modes.
 - **Options:** right-click the strip to choose left/center/right placement, change its width, reconnect, or quit.
@@ -49,6 +57,8 @@ This is a separate, non-activating window positioned **over the primary horizont
 The widget opts out of Windows Peek fading, so hovering other taskbar thumbnails or desktop previews does not fade it away. This applies only to the widget and does not change Windows' preview settings.
 
 Spotify must publish a Windows media session. If the strip says “Play something in Spotify,” start playback in the Windows app. Browser Spotify sessions are deliberately excluded. If it says “Connection failed,” right-click and choose **Reconnect**. Timing and artwork are supplied by Spotify; missing duration is displayed as an empty progress bar and `–:––`. While playing, progress is interpolated from Spotify's timestamp and corrected by media-session updates. Paused progress stays fixed.
+
+Connection errors and hung reads trigger automatic resubscription with a retry delay from 1 to 15 seconds. The widget also resyncs after sleep and stale end-of-track timing. CONNECT, SYNC, and RETRY status labels explain what is happening in their tooltip. A manual Reconnect creates a fresh media connection. Unsupported or unconfirmed seek/playback commands revert their temporary visual state and report the problem.
 
 ## Build and verify
 
@@ -71,7 +81,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\test-package.ps1
 
 Packaging publishes into a separate staging directory, so building downloads does not replace the running development copy. `test-package.ps1` verifies the ZIP manifest, runs the extracted and installed apps, and tests install/uninstall in a fresh workspace subfolder. It temporarily restarts a running development copy. It refuses to overwrite an already installed copy. Installer definitions and the bundled getting-started guide live in `packaging`.
 
-`test.ps1` checks progress interpolation, pause behavior, timeline bounds, Spotify identity filtering, taskbar placement and fullscreen detection, and renders a high-DPI preview. Results and the preview go to `artifacts\verification`. These checks do not change Spotify playback.
+`test.ps1` runs 42 core checks covering timing, identity, placement, seek geometry and limits, retry policy, and appearance serialization. It also renders a standalone progress preview. Results go to `artifacts\verification`. `-FullVisual` requests the older full-widget capture, which can return blank for a transparent WPF window on some configurations. These checks do not change Spotify playback.
 
 `--core-tests --output <path.json>` runs the non-interactive timing, identity, placement, and capsule-perimeter checks and saves a standalone `progress-preview.png`. This avoids the full-widget capture, which can return blank for a transparent WPF window on some rendering configurations.
 
@@ -88,5 +98,11 @@ For a live integration check, launch with `--verify <absolute-output-path.json>`
 `--check-controls --output <path.json>` explicitly tests play/pause and all three playback modes against the running Spotify app. It briefly changes playback and modes, then restores the original playback, shuffle, and repeat settings. It is never run automatically.
 
 `--check-record-swap --output <path.json>` briefly previews the record-swap sequence with demo covers and checks ordering, rapid skips, thumbnail refreshes, and pausing during the transition. It does not change Spotify playback.
+
+`--check-next-version --output <path.json>` checks appearance preview/reset/Save/Cancel, motion settings, seek interactions and accessibility, then probes a read-only Spotify reconnect. It never seeks, changes playback, or writes user preferences.
+
+## Logo assets
+
+The original record-and-motion mark is available as [SVG](docs/assets/logo.svg) and [PNG](docs/assets/logo.png), with light/dark wordmarks in `docs/assets`. The app and installer use `SpotifyToGo/Assets/App.ico`; the appearance panel uses `Assets/Logo.png`. Run `python scripts/make-icon.py` with Pillow installed to regenerate the matching assets.
 
 Settings and a size-limited error log are stored in `%LOCALAPPDATA%\SpotifyToGo`. The app has no web server, analytics, or Spotify Web API dependency. Windows media integration uses Microsoft's [GlobalSystemMediaTransportControlsSessionManager](https://learn.microsoft.com/en-us/uwp/api/windows.media.control.globalsystemmediatransportcontrolssessionmanager).

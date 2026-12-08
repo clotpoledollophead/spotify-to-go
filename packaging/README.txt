@@ -1,9 +1,9 @@
-SPOTIFY TO GO - 1.0.0
+SPOTIFY TO GO - @VERSION@
 
 A small Spotify companion that lives over your Windows taskbar.
 
 INSTALL
-Run SpotifyToGo-1.0.0-Setup-x64.exe and follow the setup wizard.
+Run SpotifyToGo-@VERSION@-Setup-x64.exe and follow the setup wizard.
 The app installs for your Windows account. Administrator access and a separate
 .NET installation are not required. Launch it from the Start menu afterward.
 
@@ -21,8 +21,21 @@ CONTROLS
 - Play/pause: use the small button beside the song time.
 - Playback mode: the second button cycles repeat song, repeat playlist, shuffle.
 - Progress: the colored line wraps clockwise around the capsule.
+- Seek: click or drag the progress outline, then release to jump to that time.
+  The center of the widget still works as a drag handle. Seeking is only active
+  when Spotify permits it; a song change cancels a gesture on the old song.
+- Appearance: right-click > Appearance to change opacity, width, text size,
+  color theme, vinyl speed, and animations. Changes preview live; Save keeps
+  them and Cancel restores the previous appearance.
 - Right-click: choose width, position, Start with Windows, reconnect, or quit.
 - Tray icon: double-click to open Spotify; right-click for options or to quit.
+
+CONNECTION RECOVERY
+The widget reconnects automatically after transient errors, Spotify restarts,
+and wake from sleep. RETRY means it is reconnecting; hover the status text for
+details. Repeated failures use a short increasing delay to avoid busy retries.
+Right-click > Reconnect forces a fresh connection. Commands that Spotify does
+not confirm are rolled back instead of leaving incorrect progress or state.
 
 REQUIREMENTS AND LIMITS
 64-bit Windows 10 (version 1809 or later) or Windows 11, plus the Spotify Windows

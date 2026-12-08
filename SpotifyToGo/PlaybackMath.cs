@@ -4,6 +4,15 @@ namespace SpotifyToGo;
 
 internal static class PlaybackMath
 {
+    public static TimeSpan SeekTarget(double fraction, TimeSpan start, TimeSpan end,
+        TimeSpan minimum, TimeSpan maximum)
+    {
+        if (!double.IsFinite(fraction) || end <= start) return start;
+        var low = Math.Clamp(minimum.Ticks, start.Ticks, end.Ticks);
+        var high = Math.Clamp(maximum > minimum ? maximum.Ticks : end.Ticks, low, end.Ticks);
+        var ticks = start.Ticks + Math.Clamp(fraction, 0, 1) * (end.Ticks - start.Ticks);
+        return TimeSpan.FromTicks((long)Math.Clamp(ticks, low, high));
+    }
     public static TimeSpan Position(TimeSpan position, TimeSpan start, TimeSpan end,
         DateTimeOffset updated, DateTimeOffset now, bool playing, double rate)
     {

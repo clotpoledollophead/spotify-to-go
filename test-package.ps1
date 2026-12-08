@@ -1,6 +1,7 @@
-param([string]$Version = '1.0.0')
+param([string]$Version)
 $ErrorActionPreference = 'Stop'
 $workspace = [IO.Path]::GetFullPath($PSScriptRoot)
+if (-not $Version) { [xml]$project = Get-Content -LiteralPath (Join-Path $workspace 'SpotifyToGo\SpotifyToGo.csproj'); $Version = [string]$project.Project.PropertyGroup.Version }
 $releases = Join-Path $workspace 'artifacts\releases'
 $setup = Join-Path $releases "SpotifyToGo-$Version-Setup-x64.exe"
 $zip = Join-Path $releases "SpotifyToGo-$Version-Portable-x64.zip"
@@ -30,10 +31,10 @@ function Run-CoreCheck([string]$AppExe, [string]$ResultPath) {
     $process = Start-Process -FilePath $AppExe -ArgumentList @('--core-tests', '--output', ('"' + $ResultPath + '"')) -WindowStyle Hidden -Wait -PassThru
     if ($process.ExitCode -ne 0) { throw "Packaged runtime check failed (exit $($process.ExitCode)): $ResultPath" }
     $result = Get-Content -LiteralPath $ResultPath -Raw | ConvertFrom-Json
-    if ($result.Passed -lt 22) { throw 'Expected all core checks to pass.' }
+    if ($result.Passed -lt 42) { throw 'Expected all core checks to pass.' }
 }
 Run-CoreCheck (Join-Path $portableDirectory 'SpotifyToGo.exe') (Join-Path $testRoot 'portable-tests.json')
-$checks.Add('Extracted portable app runs and passes 22 core checks without a .NET install')
+$checks.Add('Extracted portable app runs and passes 42 core checks without a .NET install')
 
 $developerApp = Join-Path $workspace 'artifacts\app\SpotifyToGo.exe'
 $running = @(Get-Process SpotifyToGo -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $developerApp })
@@ -46,10 +47,12 @@ try {
     if ($install.ExitCode -ne 0) { throw "Installer failed (exit $($install.ExitCode))" }
     $installedApp = Join-Path $installDirectory 'SpotifyToGo.exe'
     if (-not (Test-Path -LiteralPath $installedApp)) { throw 'Installer did not produce the app.' }
+    if ((Get-FileHash -LiteralPath $installedApp -Algorithm SHA256).Hash -ne (Get-FileHash -LiteralPath (Join-Path $portableDirectory 'SpotifyToGo.exe') -Algorithm SHA256).Hash) { throw 'Installer and portable payloads differ.' }
+    $checks.Add('Installer and portable app payloads are identical')
     if (-not (Test-Path -LiteralPath $uninstallKey)) { throw 'Installer did not register its uninstaller.' }
     $checks.Add('Per-user installer installs and registers its uninstaller')
     Run-CoreCheck $installedApp (Join-Path $testRoot 'installed-tests.json')
-    $checks.Add('Installed self-contained app passes 22 core checks')
+    $checks.Add('Installed self-contained app passes 42 core checks')
 } finally {
     if ($installStarted) {
         $uninstaller = Join-Path $installDirectory 'unins000.exe'

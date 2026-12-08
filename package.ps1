@@ -11,7 +11,8 @@ $releases = Join-Path $projectRoot 'artifacts\releases'
 New-Item -ItemType Directory -Force $portable, $publish, $releases, (Join-Path $portable 'licenses') | Out-Null
 & (Join-Path $projectRoot 'build.ps1') -Publish -Distribution -OutputDirectory $publish
 Copy-Item -LiteralPath (Join-Path $publish 'SpotifyToGo.exe') -Destination $portable -Force
-Copy-Item -LiteralPath (Join-Path $projectRoot 'packaging\README.txt') -Destination $portable -Force
+$friendGuide = Get-Content -LiteralPath (Join-Path $projectRoot 'packaging\README.txt') -Raw
+[IO.File]::WriteAllText((Join-Path $portable 'README.txt'), $friendGuide.Replace('@VERSION@', $version), [Text.UTF8Encoding]::new($false))
 Copy-Item -Path (Join-Path $projectRoot 'packaging\licenses\*') -Destination (Join-Path $portable 'licenses') -Force
 
 # Ship the runtime's redistribution notices alongside the self-contained app.

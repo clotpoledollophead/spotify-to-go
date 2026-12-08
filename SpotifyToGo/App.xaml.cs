@@ -13,6 +13,17 @@ public partial class App : System.Windows.Application
     protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        if (e.Args.Contains("--check-next-version"))
+        {
+            using var preview = new MainWindow(demo: true);
+            MainWindow = preview;
+            preview.Show();
+            var outputIndex = Array.IndexOf(e.Args, "--output");
+            var output = outputIndex >= 0 ? e.Args[outputIndex + 1] : Path.Combine(AppContext.BaseDirectory, "next-version.json");
+            try { WriteResult(e.Args, await preview.CheckNextVersionAsync(output)); Shutdown(0); }
+            catch (Exception error) { WriteResult(e.Args, error.ToString()); Shutdown(1); }
+            return;
+        }
         if (e.Args.Contains("--check-record-swap"))
         {
             using var preview = new MainWindow(demo: true);
@@ -91,6 +102,21 @@ public partial class App : System.Windows.Application
     {
         try { Process.Start(new ProcessStartInfo("spotify:") { UseShellExecute = true }); }
         catch (Exception e) { Log(e); }
+    }
+
+    internal static System.Drawing.Icon LoadTrayIcon()
+    {
+        try
+        {
+            using var stream = GetResourceStream(new Uri("pack://application:,,,/SpotifyToGo;component/Assets/App.ico")).Stream;
+            using var icon = new System.Drawing.Icon(stream, 32, 32);
+            return (System.Drawing.Icon)icon.Clone();
+        }
+        catch (Exception error)
+        {
+            Log(error);
+            return (System.Drawing.Icon)System.Drawing.SystemIcons.Application.Clone();
+        }
     }
 
     protected override void OnExit(ExitEventArgs e)

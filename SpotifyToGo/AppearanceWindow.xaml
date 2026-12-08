@@ -1,0 +1,50 @@
+<Window x:Class="SpotifyToGo.AppearanceWindow"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Title="Spotify to go · Appearance" Icon="Assets/App.ico" Width="410" Height="610" MinWidth="360" MinHeight="500"
+ WindowStartupLocation="CenterScreen" Background="#F1F4F6" FontFamily="Segoe UI" Foreground="#20303F">
+ <Window.Resources>
+  <Style TargetType="Slider"><Setter Property="Margin" Value="0,8,0,15"/><Setter Property="MinHeight" Value="22"/></Style>
+  <Style TargetType="Button"><Setter Property="Padding" Value="14,7"/><Setter Property="MinWidth" Value="76"/><Setter Property="Margin" Value="6,0,0,0"/></Style>
+ </Window.Resources>
+ <Grid Margin="22">
+  <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+  <StackPanel Margin="0,0,0,18">
+   <DockPanel>
+    <Image Source="Assets/Logo.png" Width="34" Height="34" Margin="0,0,10,0"/>
+    <TextBlock Text="Appearance" FontSize="24" FontWeight="SemiBold" VerticalAlignment="Center"/>
+   </DockPanel>
+   <TextBlock Text="Preview changes on your taskbar as you adjust." FontSize="12" Foreground="#607080" Margin="0,5,0,0" TextWrapping="Wrap"/>
+  </StackPanel>
+  <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+   <Border Background="White" CornerRadius="12" Padding="16" Margin="0,0,0,14">
+    <StackPanel>
+     <TextBlock Text="Color theme" FontWeight="SemiBold"/>
+     <ComboBox x:Name="ThemePicker" Margin="0,8,0,18" Padding="8,5" SelectionChanged="OnChanged" AutomationProperties.Name="Color theme">
+      <ComboBoxItem Content="Album pastels"/><ComboBoxItem Content="Neutral glass"/><ComboBoxItem Content="Dark glass"/>
+     </ComboBox>
+     <DockPanel><TextBlock Text="Background opacity" FontWeight="SemiBold"/><TextBlock x:Name="OpacityLabel" HorizontalAlignment="Right"/></DockPanel>
+     <Slider x:Name="OpacitySlider" Minimum="35" Maximum="100" TickFrequency="5" ValueChanged="OnChanged" AutomationProperties.Name="Background opacity"/>
+     <DockPanel><TextBlock Text="Widget width" FontWeight="SemiBold"/><TextBlock x:Name="WidthLabel" HorizontalAlignment="Right"/></DockPanel>
+     <Slider x:Name="WidthSlider" Minimum="180" Maximum="460" TickFrequency="10" IsSnapToTickEnabled="True" ValueChanged="OnChanged" AutomationProperties.Name="Widget width"/>
+     <DockPanel><TextBlock Text="Text size" FontWeight="SemiBold"/><TextBlock x:Name="TextSizeLabel" HorizontalAlignment="Right"/></DockPanel>
+     <Slider x:Name="TextSizeSlider" Minimum="90" Maximum="115" TickFrequency="5" IsSnapToTickEnabled="True" ValueChanged="OnChanged" AutomationProperties.Name="Text size"/>
+     <DockPanel><TextBlock Text="Vinyl rotation" FontWeight="SemiBold"/><TextBlock x:Name="SpeedLabel" HorizontalAlignment="Right"/></DockPanel>
+     <Slider x:Name="SpeedSlider" Minimum="3" Maximum="16" TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="OnChanged" AutomationProperties.Name="Seconds per vinyl rotation"/>
+     <TextBlock Text="Fewer seconds makes the record spin faster." Foreground="#607080" FontSize="11" Margin="0,-9,0,14"/>
+     <CheckBox x:Name="AnimationsToggle" Content="Animate the vinyl, stylus, and song changes" Checked="OnChanged" Unchecked="OnChanged"/>
+    </StackPanel>
+   </Border>
+  </ScrollViewer>
+  <StackPanel Grid.Row="2">
+   <TextBlock Text="Cancel restores your previous appearance." Foreground="#607080" FontSize="11" Margin="0,0,0,12"/>
+   <DockPanel>
+    <Button x:Name="ResetAppearanceButton" Content="Reset" Click="OnReset" Margin="0" HorizontalAlignment="Left"/>
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+     <Button x:Name="CancelAppearanceButton" Content="Cancel" Click="OnCancel" IsCancel="True"/>
+     <Button x:Name="SaveAppearanceButton" Content="Save" Click="OnSave" IsDefault="True" Background="#D0E9E3" BorderBrush="#79ADA0"/>
+    </StackPanel>
+   </DockPanel>
+  </StackPanel>
+ </Grid>
+</Window>

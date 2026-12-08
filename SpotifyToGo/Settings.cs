@@ -9,6 +9,36 @@ internal sealed class Settings
     public string Anchor { get; set; } = "Right";
     public double Offset { get; set; }
     public double Width { get; set; } = 270;
+    public double BackgroundOpacity { get; set; } = 0.65;
+    public double TextScale { get; set; } = 1;
+    public double VinylSecondsPerTurn { get; set; } = 8;
+    public bool AnimationsEnabled { get; set; } = true;
+    public string Theme { get; set; } = "Album";
+    public Settings Clone() => (Settings)MemberwiseClone();
+    public void CopyAppearanceFrom(Settings other)
+    {
+        Width = other.Width;
+        BackgroundOpacity = other.BackgroundOpacity;
+        TextScale = other.TextScale;
+        VinylSecondsPerTurn = other.VinylSecondsPerTurn;
+        AnimationsEnabled = other.AnimationsEnabled;
+        Theme = other.Theme;
+        Normalize();
+    }
+
+    public void Normalize()
+    {
+        if (Anchor is not ("Left" or "Center" or "Right")) Anchor = "Right";
+        if (!double.IsFinite(Offset)) Offset = 0;
+        Width = FiniteRange(Width, 180, 460, 270);
+        BackgroundOpacity = FiniteRange(BackgroundOpacity, 0.35, 1, 0.65);
+        TextScale = FiniteRange(TextScale, 0.9, 1.15, 1);
+        VinylSecondsPerTurn = FiniteRange(VinylSecondsPerTurn, 3, 16, 8);
+        if (Theme is not ("Album" or "Neutral" or "Dark")) Theme = "Album";
+    }
+
+    private static double FiniteRange(double value, double min, double max, double fallback) =>
+        double.IsFinite(value) ? Math.Clamp(value, min, max) : fallback;
     public static string Folder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SpotifyToGo");
     private static string FilePath => Path.Combine(Folder, "settings.json");
 
@@ -17,9 +47,7 @@ internal sealed class Settings
         try
         {
             var settings = JsonSerializer.Deserialize<Settings>(File.ReadAllText(FilePath)) ?? new();
-            if (settings.Anchor is not ("Left" or "Center" or "Right")) settings.Anchor = "Right";
-            if (!double.IsFinite(settings.Offset)) settings.Offset = 0;
-            settings.Width = double.IsFinite(settings.Width) ? Math.Clamp(settings.Width, 180, 460) : 270;
+            settings.Normalize();
             return settings;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException) { return new(); }
@@ -27,6 +55,7 @@ internal sealed class Settings
 
     public void Save()
     {
+        Normalize();
         try
         {
             Directory.CreateDirectory(Folder);

@@ -15,6 +15,9 @@ public partial class MainWindow
     internal async Task<string> CheckRecordSwapAsync()
     {
         await Task.Delay(100);
+        var animationSettings = settings.Clone();
+        animationSettings.AnimationsEnabled = true;
+        ApplyAppearance(animationSettings, false);
         var checks = new List<string>();
         void Check(string name, bool passed)
         {

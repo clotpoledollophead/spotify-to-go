@@ -49,6 +49,42 @@ internal static class SelfTests
         Check("Maximized work-area windows keep the player visible", !Native.Covers(new Native.Rect { Right = 1920, Bottom = 1032 }, new Native.Rect { Right = 1920, Bottom = 1080 }));
         foreach (var width in new[] { 180d, 220d, 270d, 380d })
         {
+            var valid = true;
+            for (var i = 0; i <= 100; i++)
+            {
+                var fraction = i / 100d;
+                var projection = CapsuleProgress.Project(width, 40, CapsuleProgress.PointOnPerimeter(width, 40, fraction));
+                var error = Math.Abs(projection.Fraction - fraction);
+                valid &= projection.Distance < 0.001 && Math.Min(error, 1 - error) < 0.001;
+            }
+            Check($"Seeking projects correctly around the whole capsule at {width}px", valid);
+            Check($"The middle remains available for dragging at {width}px", CapsuleProgress.Project(width, 40, new Point(width / 2, 20)).Distance > 5);
+        }
+        Check("Seeking clamps to the track's seekable range", PlaybackMath.SeekTarget(0, TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(110), TimeSpan.FromSeconds(20), TimeSpan.FromSeconds(90)) == TimeSpan.FromSeconds(20) && PlaybackMath.SeekTarget(1, TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(110), TimeSpan.FromSeconds(20), TimeSpan.FromSeconds(90)) == TimeSpan.FromSeconds(90));
+        Check("Seeking handles nonzero origins and missing maximum", PlaybackMath.SeekTarget(0.5, TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(110), TimeSpan.Zero, TimeSpan.Zero) == TimeSpan.FromSeconds(60));
+        Check("Invalid seek positions never produce an out-of-range command", PlaybackMath.SeekTarget(double.NaN, start, end, start, end) == start && PlaybackMath.SeekTarget(4, start, end, start, end) == end);
+        var recovery = new ConnectionRecovery();
+        recovery.Failure(); recovery.Failure();
+        Check("A single transient failure does not force a reconnect", !recovery.NeedsReconnect);
+        recovery.Failure();
+        Check("Repeated failures trigger recovery", recovery.NeedsReconnect);
+        recovery.Schedule(now);
+        Check("Recovery waits before retrying", !recovery.CanRetry(now) && recovery.CanRetry(now.AddSeconds(1)));
+        recovery.Schedule(now); recovery.Schedule(now); recovery.Schedule(now); recovery.Schedule(now); recovery.Schedule(now);
+        Check("Reconnect backoff is bounded at fifteen seconds", recovery.RetryAt == now.AddSeconds(15));
+        recovery.Succeeded();
+        Check("A healthy connection resets the retry policy", recovery.Attempts == 0 && recovery.CanRetry(now));
+        var legacySettings = JsonSerializer.Deserialize<Settings>("{\"Width\":220}")!;
+        Check("Existing settings gain defaults without losing width", legacySettings.Width == 220 && legacySettings.BackgroundOpacity == 0.65 && legacySettings.AnimationsEnabled);
+        var invalidSettings = new Settings { Width = -10, BackgroundOpacity = double.NaN, TextScale = 4, VinylSecondsPerTurn = 0, Theme = "invalid" };
+        invalidSettings.Normalize();
+        Check("Appearance settings reject invalid persisted values", invalidSettings.Width == 180 && invalidSettings.BackgroundOpacity == 0.65 && invalidSettings.TextScale == 1.15 && invalidSettings.VinylSecondsPerTurn == 3 && invalidSettings.Theme == "Album");
+        var draft = legacySettings.Clone(); draft.Width = 380;
+        Check("Live preview drafts do not mutate saved settings", legacySettings.Width == 220);
+        var roundTrip = JsonSerializer.Deserialize<Settings>(JsonSerializer.Serialize(new Settings { Theme = "Dark", BackgroundOpacity = 0.8, AnimationsEnabled = false, VinylSecondsPerTurn = 12 }))!;
+        Check("Appearance choices survive serialization", roundTrip.Theme == "Dark" && roundTrip.BackgroundOpacity == 0.8 && !roundTrip.AnimationsEnabled && roundTrip.VinylSecondsPerTurn == 12);
+        foreach (var width in new[] { 180d, 220d, 270d, 380d })
+        {
             var first = CapsuleProgress.PointOnPerimeter(width, 40, 0);
             var quarter = CapsuleProgress.PointOnPerimeter(width, 40, 0.25);
             var half = CapsuleProgress.PointOnPerimeter(width, 40, 0.5);
