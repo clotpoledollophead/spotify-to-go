@@ -14,6 +14,12 @@ internal sealed class Settings
     public double VinylSecondsPerTurn { get; set; } = 8;
     public bool AnimationsEnabled { get; set; } = true;
     public string Theme { get; set; } = "Album";
+    public bool PositionLocked { get; set; }
+    public bool ShowTrackButtons { get; set; }
+    public bool ScrollTitles { get; set; } = true;
+    public bool ShowRemainingTime { get; set; }
+    public bool CheckUpdatesOnLaunch { get; set; } = true;
+    public string MonitorDeviceName { get; set; } = "";
     public Settings Clone() => (Settings)MemberwiseClone();
     public void CopyAppearanceFrom(Settings other)
     {
@@ -23,6 +29,11 @@ internal sealed class Settings
         VinylSecondsPerTurn = other.VinylSecondsPerTurn;
         AnimationsEnabled = other.AnimationsEnabled;
         Theme = other.Theme;
+        PositionLocked = other.PositionLocked;
+        ShowTrackButtons = other.ShowTrackButtons;
+        ScrollTitles = other.ScrollTitles;
+        CheckUpdatesOnLaunch = other.CheckUpdatesOnLaunch;
+        MonitorDeviceName = other.MonitorDeviceName;
         Normalize();
     }
 
@@ -30,7 +41,8 @@ internal sealed class Settings
     {
         if (Anchor is not ("Left" or "Center" or "Right")) Anchor = "Right";
         if (!double.IsFinite(Offset)) Offset = 0;
-        Width = FiniteRange(Width, 180, 460, 270);
+        Width = FiniteRange(Width, ShowTrackButtons ? 230 : 180, 460, 270);
+        MonitorDeviceName ??= "";
         BackgroundOpacity = FiniteRange(BackgroundOpacity, 0.35, 1, 0.65);
         TextScale = FiniteRange(TextScale, 0.9, 1.15, 1);
         VinylSecondsPerTurn = FiniteRange(VinylSecondsPerTurn, 3, 16, 8);

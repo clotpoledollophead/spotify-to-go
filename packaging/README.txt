@@ -31,6 +31,17 @@ CONTROLS
   speed, and animations in that window. Changes preview live; Save keeps them
   and Cancel restores the previous appearance and position. Startup changes
   apply immediately and are kept even if you cancel appearance changes.
+- Optional previous/next: enable the buttons in Playback & titles. They need a
+  widget width of at least 230 px and are disabled when Spotify disallows them.
+- Lock position: enable it under Fit your taskbar to stop accidental dragging.
+- Display: select the screen in Fit your taskbar. Windows must show a horizontal
+  taskbar there. If unavailable, the player temporarily uses the primary display.
+- Long titles: hover to scroll. Leaving restores the start. Scrolling respects
+  the title-scrolling option and the main animation setting.
+- Time: left-click the time to switch elapsed / remaining. The choice is saved
+  immediately; remaining time has a minus sign.
+- Updates: check in the Updates card, or let the app check at launch (on by
+  default, can be disabled). Download opens GitHub; nothing installs automatically.
 - Tray icon: double-click to open Spotify; right-click for Player & appearance.
 
 CONNECTION RECOVERY
@@ -46,7 +57,7 @@ app. Spotify needs to publish a Windows media session. No Spotify login, API
 key, developer account, or Premium subscription is required by this companion.
 Browser Spotify sessions are not used.
 
-The widget overlays the primary horizontal taskbar and does not reserve space
+The widget overlays the selected display's horizontal taskbar and does not reserve space
 among pinned apps. It hides during fullscreen apps or taskbar auto-hide.
 Use a narrower width or drag it if it overlaps something. Vertical taskbars
 are not supported. Only one copy can run per Windows session.
@@ -65,7 +76,9 @@ The installer leaves those preferences in place when uninstalling.
 
 PRIVACY
 The companion reads and controls Spotify's Windows media session locally.
-It does not include analytics or require a web account. Runtime extraction
+It does not include analytics or require a web account. Update checks contact
+GitHub's public release API with the app version; they do not send song metadata.
+Launch checks can be disabled in the Updates section. Runtime extraction
 may use Windows' temporary folder. No personal settings, playback history,
 or development files are included in this download.
 

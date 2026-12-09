@@ -10,21 +10,26 @@ public partial class AppearanceWindow : Window
     private readonly Action<Settings, bool> apply;
     private readonly Action<string, double>? applyPosition;
     private readonly PlayerActions? actions;
+    private readonly UpdateActions? updates;
+    private Uri? updateDownload;
     private bool ready;
     private bool committed;
     private bool positionChanged;
 
-    internal AppearanceWindow(Settings settings, Action<Settings, bool> apply, Action<string, double>? applyPosition = null, PlayerActions? actions = null)
+    internal AppearanceWindow(Settings settings, Action<Settings, bool> apply, Action<string, double>? applyPosition = null, PlayerActions? actions = null, UpdateActions? updates = null)
     {
         original = settings.Clone();
         this.apply = apply;
         this.applyPosition = applyPosition;
         this.actions = actions;
+        this.updates = updates;
         InitializeComponent();
+        MonitorPicker.ItemsSource = Taskbars.Choices(original.MonitorDeviceName);
         Height = Math.Min(760, SystemParameters.WorkArea.Height - 24);
         SetControls(original);
         PlayerCard.Visibility = actions == null ? Visibility.Collapsed : Visibility.Visible;
         QuitPlayerButton.Visibility = actions == null ? Visibility.Collapsed : Visibility.Visible;
+        UpdatesCard.Visibility = updates == null ? Visibility.Collapsed : Visibility.Visible;
         StartupToggle.IsChecked = actions?.StartsWithWindows() == true;
         ready = true;
         UpdateLabels();
@@ -41,8 +46,15 @@ public partial class AppearanceWindow : Window
         var wasReady = ready;
         ready = false;
         ThemePicker.SelectedIndex = settings.Theme switch { "Neutral" => 1, "Dark" => 2, _ => 0 };
+        foreach (MonitorChoice choice in MonitorPicker.Items)
+            if (choice.DeviceName == settings.MonitorDeviceName) { MonitorPicker.SelectedItem = choice; break; }
+        LockPositionToggle.IsChecked = settings.PositionLocked;
+        TrackButtonsToggle.IsChecked = settings.ShowTrackButtons;
+        ScrollTitlesToggle.IsChecked = settings.ScrollTitles;
+        UpdateOnLaunchToggle.IsChecked = settings.CheckUpdatesOnLaunch;
         PositionPicker.SelectedIndex = settings.Anchor switch { "Left" => 0, "Center" => 1, _ => 2 };
         OpacitySlider.Value = settings.BackgroundOpacity * 100;
+        WidthSlider.Minimum = settings.ShowTrackButtons ? 230 : 180;
         WidthSlider.Value = settings.Width;
         TextSizeSlider.Value = settings.TextScale * 100;
         SpeedSlider.Value = settings.VinylSecondsPerTurn;
@@ -54,6 +66,11 @@ public partial class AppearanceWindow : Window
     {
         var draft = original.Clone();
         draft.Theme = ThemePicker.SelectedIndex switch { 1 => "Neutral", 2 => "Dark", _ => "Album" };
+        draft.MonitorDeviceName = (MonitorPicker.SelectedItem as MonitorChoice)?.DeviceName ?? original.MonitorDeviceName;
+        draft.PositionLocked = LockPositionToggle.IsChecked == true;
+        draft.ShowTrackButtons = TrackButtonsToggle.IsChecked == true;
+        draft.ScrollTitles = ScrollTitlesToggle.IsChecked == true;
+        draft.CheckUpdatesOnLaunch = UpdateOnLaunchToggle.IsChecked == true;
         draft.BackgroundOpacity = OpacitySlider.Value / 100;
         draft.Width = WidthSlider.Value;
         draft.TextScale = TextSizeSlider.Value / 100;
@@ -69,12 +86,16 @@ public partial class AppearanceWindow : Window
         WidthLabel.Text = $"{WidthSlider.Value:0} px";
         TextSizeLabel.Text = $"{TextSizeSlider.Value:0}%";
         SpeedLabel.Text = $"{SpeedSlider.Value:0} s / turn";
+        PositionHint.Text = LockPositionToggle.IsChecked == true ? "Unlock to drag" : "Drag to fine-tune";
         SpeedSlider.IsEnabled = AnimationsToggle.IsChecked == true;
     }
 
     private void OnChanged(object sender, RoutedEventArgs e)
     {
         if (!ready) return;
+        ready = false;
+        WidthSlider.Minimum = TrackButtonsToggle.IsChecked == true ? 230 : 180;
+        ready = true;
         UpdateLabels();
         apply(ReadControls(), false);
     }
@@ -86,8 +107,37 @@ public partial class AppearanceWindow : Window
         OnChanged(sender, e);
     }
     internal bool PositionEdited => positionChanged;
+    internal void RefreshMonitors()
+    {
+        var selected = (MonitorPicker.SelectedItem as MonitorChoice)?.DeviceName ?? original.MonitorDeviceName;
+        var wasReady = ready;
+        ready = false;
+        MonitorPicker.ItemsSource = Taskbars.Choices(selected);
+        foreach (MonitorChoice choice in MonitorPicker.Items)
+            if (choice.DeviceName == selected) { MonitorPicker.SelectedItem = choice; break; }
+        ready = wasReady;
+    }
     internal void ApplyTheme(AlbumPalette palette, string theme) => GlassTheme.Apply(Resources, palette, theme);
     internal void SetConnectionStatus(string message) => ConnectionStatus.Text = message;
+    internal void SetMonitorStatus(string message) => MonitorStatus.Text = message;
+    internal void SetUpdateResult(UpdateResult result)
+    {
+        UpdateStatus.Text = result.Message;
+        updateDownload = result.Download;
+        DownloadUpdateButton.Visibility = updateDownload == null ? Visibility.Collapsed : Visibility.Visible;
+    }
+    private async void OnCheckUpdates(object sender, RoutedEventArgs e)
+    {
+        if (updates == null) return;
+        CheckUpdatesButton.IsEnabled = false;
+        UpdateStatus.Text = "Checking GitHub releases...";
+        try { SetUpdateResult(await updates.Check()); }
+        finally { CheckUpdatesButton.IsEnabled = true; }
+    }
+    private void OnDownloadUpdate(object sender, RoutedEventArgs e)
+    {
+        if (updateDownload != null) updates?.OpenDownload(updateDownload);
+    }
     private void OnOpenSpotify(object sender, RoutedEventArgs e) => actions?.OpenSpotify();
     private void OnReconnect(object sender, RoutedEventArgs e)
     {

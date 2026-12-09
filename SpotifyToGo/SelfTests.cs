@@ -96,6 +96,25 @@ internal static class SelfTests
                 (full - first).Length < 0.001);
         }
 
+        Check("Remaining time respects nonzero timeline origins", PlaybackMath.DisplayTime(TimeSpan.FromSeconds(90), TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(210), true) == "\u22122:00");
+        Check("Elapsed time respects nonzero timeline origins", PlaybackMath.DisplayTime(TimeSpan.FromSeconds(90), TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(210), false) == "1:00");
+        Check("Remaining time stops at zero instead of going negative", PlaybackMath.DisplayTime(TimeSpan.FromMinutes(8), TimeSpan.Zero, TimeSpan.FromMinutes(4), true) == "\u22120:00");
+        Check("Unknown duration has no fabricated remaining time", PlaybackMath.DisplayTime(TimeSpan.Zero, TimeSpan.Zero, TimeSpan.Zero, true) == "\u2014:\u2014");
+        var compactControls = new Settings { Width = 180, ShowTrackButtons = true };
+        compactControls.Normalize();
+        Check("Track controls reserve a usable minimum width", compactControls.Width == 230);
+        var features = JsonSerializer.Deserialize<Settings>(JsonSerializer.Serialize(new Settings { PositionLocked = true, ShowTrackButtons = true, ScrollTitles = false, ShowRemainingTime = true, CheckUpdatesOnLaunch = false, MonitorDeviceName = "saved-monitor" }))!;
+        Check("New preferences survive restart", features.PositionLocked && features.ShowTrackButtons && !features.ScrollTitles && features.ShowRemainingTime && !features.CheckUpdatesOnLaunch && features.MonitorDeviceName == "saved-monitor");
+        Check("Updates compare versions numerically", UpdateChecker.Parse("{\"tag_name\":\"v1.10.0\"}", new Version(1, 9, 0)).Download != null);
+        Check("Update checks never offer a downgrade", UpdateChecker.Parse("{\"tag_name\":\"v1.1.3\"}", new Version(1, 2, 0, 0)).Download == null);
+        Check("Equal three-part and assembly versions are current", UpdateChecker.Parse("{\"tag_name\":\"v1.2.0\"}", new Version(1, 2, 0, 0)).Download == null);
+        var safeUpdate = UpdateChecker.Parse("{\"tag_name\":\"v9.0.0\",\"html_url\":\"https://example.invalid\"}", new Version(1, 2, 0));
+        Check("Update links stay on this repository's releases page", safeUpdate.Download!.AbsoluteUri == "https://github.com/clotpoledollophead/spotify-to-go/releases/latest");
+        var rejectedPreview = false;
+        try { UpdateChecker.Parse("{\"tag_name\":\"v9.0.0\",\"prerelease\":true}", new Version(1, 2, 0)); }
+        catch (FormatException) { rejectedPreview = true; }
+        Check("Pre-release updates are excluded", rejectedPreview);
+
         var outputIndex = Array.IndexOf(args, "--output");
         var folder = outputIndex >= 0 && outputIndex + 1 < args.Length ? Path.GetDirectoryName(Path.GetFullPath(args[outputIndex + 1]))! : AppContext.BaseDirectory;
         Directory.CreateDirectory(folder);

@@ -49,7 +49,11 @@ public partial class MainWindow
         var startupWrites = 0;
         var actions = new PlayerActions(() => opened++, () => reconnected++, () => startupEnabled,
             enabled => { startupWrites++; startupEnabled = enabled; }, () => quit++);
-        var panel = new AppearanceWindow(original, Preview, ApplyPosition, actions) { Owner = this, ShowActivated = false };
+        var pendingUpdate = new TaskCompletionSource<UpdateResult>();
+        var updateChecks = 0;
+        Uri? downloaded = null;
+        var updateActions = new UpdateActions(() => { updateChecks++; return pendingUpdate.Task; }, uri => downloaded = uri);
+        var panel = new AppearanceWindow(original, Preview, ApplyPosition, actions, updateActions) { Owner = this, ShowActivated = false };
         try
         {
             panel.Show();
@@ -61,6 +65,16 @@ public partial class MainWindow
             Check("Player actions are available in the appearance window", opened == 1 && reconnected == 1 && quit == 1);
             ((CheckBox)panel.FindName("StartupToggle")).IsChecked = false;
             Check("Startup applies immediately without saving appearance", !startupEnabled && startupWrites == 1 && callbacks == 0);
+            await CheckFeatureControlsAsync(panel, Check);
+            ((Button)panel.FindName("CheckUpdatesButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Check("Update checking disables duplicate clicks while a request is pending", updateChecks == 1 && !((Button)panel.FindName("CheckUpdatesButton")).IsEnabled);
+            pendingUpdate.SetResult(new UpdateResult("A new version is available", new Uri("https://github.com/clotpoledollophead/spotify-to-go/releases/latest")));
+            await Task.Delay(50);
+            Check("Available updates expose an explicit download button", ((Button)panel.FindName("DownloadUpdateButton")).Visibility == Visibility.Visible && ((Button)panel.FindName("CheckUpdatesButton")).IsEnabled);
+            ((Button)panel.FindName("DownloadUpdateButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Check("Downloads open only after the user chooses them", downloaded?.Host == "github.com");
+            panel.SetUpdateResult(new UpdateResult("Up to date"));
+            Check("No update leaves no stale download action", ((Button)panel.FindName("DownloadUpdateButton")).Visibility == Visibility.Collapsed);
             ((ComboBox)panel.FindName("PositionPicker")).SelectedIndex = original.Anchor == "Left" ? 1 : 0;
             Check("Position previews live and clears the old drag offset", settings.Anchor != original.Anchor && settings.Offset == 0 && !lastSave);
             settings.Offset = 17;
@@ -106,12 +120,18 @@ public partial class MainWindow
             Check("Custom theme selector opens a usable dropdown", popup.IsOpen && popup.Child is FrameworkElement);
             Capture((FrameworkElement)popup.Child, Path.ChangeExtension(output, ".dropdown.png"));
             selector.IsDropDownOpen = false;
+            ((FrameworkElement)panel.FindName("PlaybackOptionsCard")).BringIntoView();
+            await Task.Delay(50);
+            Capture((FrameworkElement)panel.Content, Path.ChangeExtension(output, ".playback-options.png"));
+            ((FrameworkElement)panel.FindName("UpdatesCard")).BringIntoView();
+            await Task.Delay(50);
+            Capture((FrameworkElement)panel.Content, Path.ChangeExtension(output, ".updates.png"));
             ((Button)panel.FindName("ResetAppearanceButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            Check("Appearance reset restores defaults", settings.Theme == "Album" && settings.Width == 270 && settings.BackgroundOpacity == 0.65 && settings.AnimationsEnabled);
+            Check("Appearance reset restores defaults", settings.Theme == "Album" && settings.Width == 270 && settings.BackgroundOpacity == 0.65 && settings.AnimationsEnabled && !settings.PositionLocked && !settings.ShowTrackButtons && settings.ScrollTitles && settings.CheckUpdatesOnLaunch && settings.MonitorDeviceName == "");
             panel.ApplyTheme(AlbumPalette.Default, "Album");
             Capture((FrameworkElement)panel.Content, Path.ChangeExtension(output, ".light.png"));
             panel.Close();
-            Check("Cancel restores the previous appearance", settings.Theme == original.Theme && settings.Width == original.Width && settings.BackgroundOpacity == original.BackgroundOpacity && settings.AnimationsEnabled == original.AnimationsEnabled && !lastSave);
+            Check("Cancel restores the previous appearance", settings.Theme == original.Theme && settings.Width == original.Width && settings.BackgroundOpacity == original.BackgroundOpacity && settings.AnimationsEnabled == original.AnimationsEnabled && settings.MonitorDeviceName == original.MonitorDeviceName && settings.PositionLocked == original.PositionLocked && settings.ShowTrackButtons == original.ShowTrackButtons && settings.ScrollTitles == original.ScrollTitles && !lastSave);
             Check("Cancel restores position and drag offset", settings.Anchor == original.Anchor && settings.Offset == original.Offset);
             Check("Appearance reset and cancel preserve applied startup choice", !startupEnabled && startupWrites == 1);
 
@@ -121,8 +141,10 @@ public partial class MainWindow
                 savePanel.Show();
                 ((ComboBox)savePanel.FindName("PositionPicker")).SelectedIndex = 1;
                 ((Slider)savePanel.FindName("WidthSlider")).Value = 300;
+                ((CheckBox)savePanel.FindName("LockPositionToggle")).IsChecked = true;
+                ((CheckBox)savePanel.FindName("TrackButtonsToggle")).IsChecked = true;
                 ((Button)savePanel.FindName("SaveAppearanceButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                Check("Save commits the preview instead of reverting it", lastSave && settings.Width == 300 && settings.Anchor == "Center" && settings.Offset == 0);
+                Check("Save commits the preview instead of reverting it", lastSave && settings.Width == 300 && settings.Anchor == "Center" && settings.Offset == 0 && settings.PositionLocked && settings.ShowTrackButtons);
             }
             finally { savePanel.Close(); }
 
@@ -149,6 +171,7 @@ public partial class MainWindow
         {
             panel.Close();
             ApplyPosition(original.Anchor, original.Offset);
+            settings.ShowRemainingTime = original.ShowRemainingTime;
             ApplyAppearance(original, false);
         }
 
@@ -184,6 +207,8 @@ public partial class MainWindow
         {
             Passed = checks.Count, Checks = checks,
             ReadOnlyReconnect = connection.ConnectionState,
+            ReadOnlyUpdateCheck = (await UpdateChecker.CheckAsync()).Message,
+            ConnectedDisplays = System.Windows.Forms.Screen.AllScreens.Length,
             connection.ConnectionMessage,
             SpotifyPlaybackChanged = false,
             UserPreferencesWritten = false

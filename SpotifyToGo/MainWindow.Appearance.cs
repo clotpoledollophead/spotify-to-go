@@ -20,9 +20,11 @@ public partial class MainWindow
         appearanceBeforePreview = settings.Clone();
         var actions = new PlayerActions(App.OpenSpotify, () => spotify.Refresh(true), StartsWithWindows,
             SetStartsWithWindows, () => System.Windows.Application.Current.Shutdown());
-        appearanceWindow = new AppearanceWindow(settings, ApplyAppearance, ApplyPosition, actions) { Owner = this };
+        appearanceWindow = new AppearanceWindow(settings, ApplyAppearance, ApplyPosition, actions,
+            new UpdateActions(() => CheckUpdatesAsync(), OpenUpdateDownload)) { Owner = this };
         appearanceWindow.ApplyTheme(AlbumPalette.FromArtwork(paletteArtwork), settings.Theme);
         appearanceWindow.SetConnectionStatus(spotify.ConnectionMessage);
+        appearanceWindow.SetUpdateResult(updateResult);
         appearanceWindow.Closed += (_, _) => { appearanceWindow = null; appearanceBeforePreview = null; };
         appearanceWindow.Show();
     }
@@ -34,7 +36,10 @@ public partial class MainWindow
         // Appearance preview must not overwrite a position changed by dragging.
         settings.CopyAppearanceFrom(draft);
         Width = settings.Width;
+        PreviousButton.Visibility = NextButton.Visibility = settings.ShowTrackButtons ? System.Windows.Visibility.Visible : System.Windows.Visibility.Collapsed;
+        if (settings.PositionLocked && dragging) { dragging = false; ReleaseMouseCapture(); }
         TrackTitle.FontSize = 11.5 * settings.TextScale;
+        TitleViewport.Height = TrackTitle.FontSize * 1.4;
         TrackArtist.FontSize = Elapsed.FontSize = 10 * settings.TextScale;
         PlaybackState.FontSize = 7 * settings.TextScale;
         if (recordClock.Controller != null) recordClock.Controller.SpeedRatio = 8 / settings.VinylSecondsPerTurn;
@@ -42,6 +47,7 @@ public partial class MainWindow
         ApplyPalette(AlbumPalette.FromArtwork(paletteArtwork));
         UpdateRecordSpin(RecordPlaybackActive, force: true);
         PositionWindow();
+        UpdateTitleScrolling(force: true);
         if (save) settings.Save();
     }
 

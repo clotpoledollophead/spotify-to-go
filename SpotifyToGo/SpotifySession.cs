@@ -49,6 +49,8 @@ internal sealed class SpotifySession : IDisposable
     public bool CanPlayPause { get; private set; }
     public bool CanChangeMode { get; private set; }
     public bool CanSeek { get; private set; }
+    public bool CanPrevious { get; private set; }
+    public bool CanNext { get; private set; }
     public string Mode { get; private set; } = "Off";
     public TimeSpan Start { get; private set; }
     public TimeSpan End { get; private set; }
@@ -174,7 +176,7 @@ internal sealed class SpotifySession : IDisposable
             confirmedPlaying = false;
             requestedPlaying = null;
             requestedPosition = null;
-            CanPlayPause = CanChangeMode = CanSeek = false;
+            CanPlayPause = CanChangeMode = CanSeek = CanPrevious = CanNext = false;
             Mode = "Off";
             Start = End = position = TimeSpan.Zero;
             Title = "Spotify to go";
@@ -223,7 +225,7 @@ internal sealed class SpotifySession : IDisposable
         requestedPlaying = null;
         requestedPosition = null;
         confirmedPlaying = false;
-        CanPlayPause = CanChangeMode = CanSeek = false;
+        CanPlayPause = CanChangeMode = CanSeek = CanPrevious = CanNext = false;
     }
 
     private void Recover(Exception error, string message)
@@ -246,7 +248,7 @@ internal sealed class SpotifySession : IDisposable
         else
         {
             App.Log(error);
-            CanPlayPause = CanChangeMode = CanSeek = false;
+            CanPlayPause = CanChangeMode = CanSeek = CanPrevious = CanNext = false;
             ConnectionState = "Syncing";
             ConnectionMessage = "Checking Spotify's connection…";
             Changed?.Invoke();
@@ -272,7 +274,7 @@ internal sealed class SpotifySession : IDisposable
         return playbackReadTask;
     }
 
-    private sealed record PlaybackSnapshot(bool Playing, bool Closed, bool CanPlayPause, bool CanChangeMode, bool CanSeek,
+    private sealed record PlaybackSnapshot(bool Playing, bool Closed, bool CanPlayPause, bool CanChangeMode, bool CanSeek, bool CanPrevious, bool CanNext,
         string Mode, double Rate, TimeSpan? Start, TimeSpan? End, TimeSpan? Position, DateTimeOffset? Updated,
         TimeSpan? MinimumSeek, TimeSpan? MaximumSeek);
 
@@ -307,6 +309,7 @@ internal sealed class SpotifySession : IDisposable
                             controls != null && (playing ? controls.IsPauseEnabled : controls.IsPlayEnabled),
                             controls != null && controls.IsRepeatEnabled && controls.IsShuffleEnabled,
                             controls?.IsPlaybackPositionEnabled == true,
+                            controls?.IsPreviousEnabled == true, controls?.IsNextEnabled == true,
                             playback.AutoRepeatMode == MediaPlaybackAutoRepeatMode.Track ? "Song" : playback.IsShuffleActive == true ? "Shuffle" : playback.AutoRepeatMode == MediaPlaybackAutoRepeatMode.List ? "Playlist" : "Off",
                             playback.PlaybackRate ?? 1, timeline?.StartTime, timeline?.EndTime, timeline?.Position, timeline?.LastUpdatedTime,
                             timeline?.MinSeekTime, timeline?.MaxSeekTime);
@@ -333,6 +336,8 @@ internal sealed class SpotifySession : IDisposable
                     if (requestedPlaying == confirmedPlaying || DateTimeOffset.UtcNow >= requestExpires) requestedPlaying = null;
                     CanPlayPause = snapshot.CanPlayPause;
                     CanChangeMode = snapshot.CanChangeMode;
+                    CanPrevious = snapshot.CanPrevious;
+                    CanNext = snapshot.CanNext;
                     CanSeek = snapshot.CanSeek && snapshot.End > snapshot.Start;
                     Mode = snapshot.Mode;
                     rate = snapshot.Rate;
@@ -426,6 +431,32 @@ internal sealed class SpotifySession : IDisposable
                 LastCommandError = "Spotify did not respond to the seek command.";
                 ReadFailed(error, generation);
                 Changed?.Invoke();
+            }
+            return false;
+        }
+    }
+
+    public async Task<bool> SkipAsync(bool next)
+    {
+        var source = session;
+        var generation = revision;
+        if (disposed || source == null || !(next ? CanNext : CanPrevious)) return false;
+        LastCommandError = "";
+        try
+        {
+            var accepted = await MediaOperation.AwaitAsync(next ? source.TrySkipNextAsync() : source.TrySkipPreviousAsync(), TimeSpan.FromSeconds(3));
+            if (disposed || generation != revision) return false;
+            if (!accepted) LastCommandError = "Spotify did not accept the track change.";
+            else _ = ReadMetadataAsync(refreshArtwork: true);
+            ReadPlayback();
+            return accepted;
+        }
+        catch (Exception error)
+        {
+            if (!disposed && generation == revision)
+            {
+                LastCommandError = "Spotify did not respond to the track change.";
+                ReadFailed(error, generation);
             }
             return false;
         }

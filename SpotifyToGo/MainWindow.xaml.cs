@@ -69,10 +69,11 @@ public partial class MainWindow : Window, IDisposable
         ProgressRing.SeekStarted += () => seekTrackKey = spotify.TrackKey;
         ProgressRing.SeekPreview += value =>
         {
-            Elapsed.Text = PlaybackMath.Format(TimeSpan.FromSeconds(value * (spotify.End - spotify.Start).TotalSeconds));
+            timePreviewFraction = value;
+            RenderTime(spotify.Start + TimeSpan.FromSeconds(value * (spotify.End - spotify.Start).TotalSeconds));
             PlaybackState.Text = "SEEK";
         };
-        ProgressRing.SeekCanceled += UpdateProgress;
+        ProgressRing.SeekCanceled += () => { timePreviewFraction = null; UpdateProgress(); };
         ProgressRing.SeekRequested += OnSeekRequested;
         Width = settings.Width;
         spotify.Changed += UpdateTrack;
@@ -106,6 +107,7 @@ public partial class MainWindow : Window, IDisposable
             if (!demo) await spotify.ConnectAsync();
             else ShowDemo();
             timer.Start();
+            if (!demo && settings.CheckUpdatesOnLaunch) _ = CheckUpdatesAsync(notify: true);
         };
         ApplyAppearance(settings.Clone(), false);
     }
@@ -123,7 +125,8 @@ public partial class MainWindow : Window, IDisposable
     private IntPtr WindowProc(IntPtr hwnd, int message, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
         if (message == 0x21) { handled = true; return new IntPtr(3); } // MA_NOACTIVATE
-        if (message is 0x007E or 0x02E0) Dispatcher.BeginInvoke(PositionWindow); // display / DPI change
+        if (message == 0x007E) Dispatcher.BeginInvoke(() => { appearanceWindow?.RefreshMonitors(); PositionWindow(); });
+        if (message == 0x02E0) Dispatcher.BeginInvoke(PositionWindow); // DPI change
         if (message == 0x031E) peekExcluded = Native.ExcludeFromPeek(handle); // compositor restarted
         return IntPtr.Zero;
     }
@@ -149,6 +152,7 @@ public partial class MainWindow : Window, IDisposable
         if (!demo && ticks % 20 == 0) spotify.Refresh();
         else if (!demo) spotify.PollPlayback();
         if (!demo) UpdateProgress();
+        UpdateTitleScrolling();
     }
 
     private void UpdateTrack()
@@ -188,7 +192,7 @@ public partial class MainWindow : Window, IDisposable
         if (ProgressRing.IsSeeking || seekBusy) return;
         var position = spotify.Position;
         fraction = PlaybackMath.Fraction(position, spotify.Start, spotify.End);
-        Elapsed.Text = spotify.End > spotify.Start ? PlaybackMath.Format(position - spotify.Start) : "–:––";
+        RenderTime(position);
         ProgressRing.Progress = fraction;
     }
 
@@ -204,7 +208,7 @@ public partial class MainWindow : Window, IDisposable
         var lightText = settings.Theme == "Dark" || settings.BackgroundOpacity < 0.55;
         var primary = new SolidColorBrush(lightText ? Color.FromRgb(244, 246, 245) : Color.FromRgb(32, 41, 51));
         var secondary = new SolidColorBrush(lightText ? Color.FromRgb(216, 224, 219) : Color.FromRgb(53, 66, 77));
-        TrackTitle.Foreground = PlayPauseButton.Foreground = ModeButton.Foreground = primary;
+        TrackTitle.Foreground = PlayPauseButton.Foreground = ModeButton.Foreground = PreviousButton.Foreground = NextButton.Foreground = primary;
         TrackArtist.Foreground = Elapsed.Foreground = PlaybackState.Foreground = secondary;
         var accent = palette.Accent;
         if (lightText) accent = Color.FromRgb((byte)(accent.R * 0.45 + 255 * 0.55), (byte)(accent.G * 0.45 + 255 * 0.55), (byte)(accent.B * 0.45 + 255 * 0.55));
@@ -354,6 +358,8 @@ public partial class MainWindow : Window, IDisposable
 
     private void UpdateControls()
     {
+        PreviousButton.IsEnabled = !commandBusy && !seekBusy && spotify.CanPrevious;
+        NextButton.IsEnabled = !commandBusy && !seekBusy && spotify.CanNext;
         PlayPauseButton.IsEnabled = !commandBusy && !seekBusy && spotify.CanPlayPause;
         PlayPauseGlyph.Text = spotify.Playing ? "\uE769" : "\uE768";
         PlayPauseButton.ToolTip = spotify.Connected ? spotify.Playing ? "Pause" : "Play" : "Play something in Spotify";
@@ -392,6 +398,7 @@ public partial class MainWindow : Window, IDisposable
 
     private async void OnSeekRequested(double fraction)
     {
+        timePreviewFraction = null;
         var key = seekTrackKey;
         if (disposed || commandBusy || seekBusy || key != spotify.TrackKey) { UpdateProgress(); return; }
         seekBusy = true;
@@ -418,7 +425,10 @@ public partial class MainWindow : Window, IDisposable
     private void PositionWindow()
     {
         if (disposed || handle == IntPtr.Zero || dragging) return;
-        var taskbar = Native.FindWindow("Shell_TrayWnd", null);
+        var taskbar = Taskbars.Find(settings.MonitorDeviceName, out var monitorFallback);
+        appearanceWindow?.SetMonitorStatus(monitorFallback
+            ? "Selected display has no taskbar. Using the primary display until it returns; enable taskbars on all displays in Windows."
+            : "Choose a display with a horizontal Windows taskbar.");
         if (taskbar == IntPtr.Zero || !Native.GetWindowRect(taskbar, out var bar))
         {
             Opacity = 0;
@@ -448,6 +458,7 @@ public partial class MainWindow : Window, IDisposable
 
     private void OnDragStart(object sender, MouseButtonEventArgs e)
     {
+        if (settings.PositionLocked) return;
         for (var element = e.OriginalSource as DependencyObject; element != null; element = VisualTreeHelper.GetParent(element))
             if (element is ButtonBase) return;
         Native.GetCursorPos(out dragOrigin);
@@ -547,6 +558,7 @@ public partial class MainWindow : Window, IDisposable
         recordSwapCancellation?.Cancel();
         recordSwapCancellation = null;
         RecordSlide.BeginAnimation(TranslateTransform.XProperty, null);
+        TitleTranslation.BeginAnimation(TranslateTransform.XProperty, null);
         recordClock.Controller?.Remove();
         RecordRotation.ApplyAnimationClock(RotateTransform.AngleProperty, null);
         StylusRotation.BeginAnimation(RotateTransform.AngleProperty, null);

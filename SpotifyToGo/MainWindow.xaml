@@ -107,17 +107,25 @@
     </Canvas>
    </Grid>
    <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="0,0,6,2">
-    <TextBlock x:Name="TrackTitle" Text="Spotify to go" Foreground="#202933" FontSize="11.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+    <Grid x:Name="TitleViewport" Height="16" ClipToBounds="True" MouseEnter="OnTitleHover" MouseLeave="OnTitleHover" SizeChanged="OnTitleSizeChanged">
+     <TextBlock x:Name="TrackTitle" Text="Spotify to go" Foreground="#202933" FontSize="11.5" FontWeight="SemiBold" HorizontalAlignment="Left" VerticalAlignment="Center">
+      <TextBlock.RenderTransform><TranslateTransform x:Name="TitleTranslation"/></TextBlock.RenderTransform>
+     </TextBlock>
+    </Grid>
     <TextBlock x:Name="TrackArtist" Text="Play something in Spotify" Foreground="#35424D" FontSize="10" TextTrimming="CharacterEllipsis"/>
    </StackPanel>
    <StackPanel Grid.Column="3" VerticalAlignment="Center" Margin="0,0,0,2">
-    <TextBlock x:Name="Elapsed" Text="–:––" FontFamily="Consolas" Foreground="#35424D" FontSize="10" HorizontalAlignment="Right"/>
+    <Button x:Name="TimeButton" Style="{StaticResource PlayerButton}" Width="Auto" MinWidth="30" Height="14" HorizontalAlignment="Right" Click="OnToggleTime" AutomationProperties.Name="Switch elapsed and remaining time">
+     <TextBlock x:Name="Elapsed" Text="&#x2014;:&#x2014;" FontFamily="Consolas" Foreground="#35424D" FontSize="10"/>
+    </Button>
     <TextBlock x:Name="PlaybackState" Text="READY" Foreground="#35424D" FontSize="7" FontWeight="SemiBold" HorizontalAlignment="Right" Margin="0,2,0,0"/>
    </StackPanel>
    <StackPanel Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Center" Margin="4,0,-3,2">
+    <Button x:Name="PreviousButton" Style="{StaticResource PlayerButton}" Visibility="Collapsed" Click="OnPrevious" ToolTip="Previous song" AutomationProperties.Name="Previous song"><TextBlock Text="&#xE892;" FontFamily="Segoe MDL2 Assets" FontSize="12"/></Button>
     <Button x:Name="PlayPauseButton" Style="{StaticResource PlayerButton}" Click="OnPlayPause" IsEnabled="False" ToolTip="Play something in Spotify" AutomationProperties.Name="Play Spotify">
      <TextBlock x:Name="PlayPauseGlyph" Text="&#xE768;" FontFamily="Segoe MDL2 Assets" FontSize="12"/>
     </Button>
+    <Button x:Name="NextButton" Style="{StaticResource PlayerButton}" Visibility="Collapsed" Click="OnNext" ToolTip="Next song" AutomationProperties.Name="Next song"><TextBlock Text="&#xE893;" FontFamily="Segoe MDL2 Assets" FontSize="12"/></Button>
     <Button x:Name="ModeButton" Style="{StaticResource PlayerButton}" Click="OnCycleMode" IsEnabled="False" ToolTip="Repeat song / repeat playlist / shuffle" AutomationProperties.Name="Playback mode">
      <TextBlock x:Name="ModeGlyph" Text="&#xE8EE;" FontFamily="Segoe MDL2 Assets" FontSize="13"/>
     </Button>

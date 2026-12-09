@@ -49,7 +49,12 @@
       </StackPanel></Border>
       <Border Style="{StaticResource Card}"><StackPanel>
        <TextBlock Text="Fit your taskbar" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,10"/>
-       <DockPanel Margin="0,0,0,6"><TextBlock Text="Position"/><TextBlock Text="Drag to fine-tune" Style="{StaticResource Caption}" HorizontalAlignment="Right"/></DockPanel>
+       <TextBlock Text="Display" Margin="0,0,0,6"/>
+       <ComboBox x:Name="MonitorPicker" SelectionChanged="OnChanged" AutomationProperties.Name="Widget display" Margin="0,0,0,6"/>
+       <TextBlock x:Name="MonitorStatus" Text="Choose a display with a horizontal Windows taskbar." Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,0,0,14"/>
+       <CheckBox x:Name="LockPositionToggle" Content="Lock position" Checked="OnChanged" Unchecked="OnChanged" Margin="0,0,0,6"/>
+       <TextBlock Text="Stops dragging; you can still reposition here." Style="{StaticResource Caption}" Margin="0,0,0,14"/>
+       <DockPanel Margin="0,0,0,6"><TextBlock Text="Position"/><TextBlock x:Name="PositionHint" Text="Drag to fine-tune" Style="{StaticResource Caption}" HorizontalAlignment="Right"/></DockPanel>
        <ComboBox x:Name="PositionPicker" Margin="0,0,0,14" SelectionChanged="OnPositionChanged" AutomationProperties.Name="Position on taskbar">
         <ComboBoxItem Content="Left"/><ComboBoxItem Content="Center"/><ComboBoxItem Content="Right"/>
        </ComboBox>
@@ -58,16 +63,31 @@
        <DockPanel><TextBlock Text="Text size"/><TextBlock x:Name="TextSizeLabel" HorizontalAlignment="Right" Foreground="{DynamicResource GlassMuted}"/></DockPanel>
        <Slider x:Name="TextSizeSlider" Minimum="90" Maximum="115" TickFrequency="5" IsSnapToTickEnabled="True" ValueChanged="OnChanged" AutomationProperties.Name="Text size" Margin="0,6,0,0"/>
       </StackPanel></Border>
+      <Border x:Name="PlaybackOptionsCard" Style="{StaticResource Card}"><StackPanel>
+       <TextBlock Text="Playback &amp; titles" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,14"/>
+       <CheckBox x:Name="TrackButtonsToggle" Content="Previous / next buttons" Checked="OnChanged" Unchecked="OnChanged" Margin="0,0,0,6"/>
+       <TextBlock Text="Needs at least 230 px of widget width." Style="{StaticResource Caption}" Margin="0,0,0,14"/>
+       <CheckBox x:Name="ScrollTitlesToggle" Content="Scroll long titles on hover" Checked="OnChanged" Unchecked="OnChanged" Margin="0,0,0,10"/>
+       <TextBlock Text="Click the song time to switch elapsed / remaining." Style="{StaticResource Caption}" TextWrapping="Wrap"/>
+      </StackPanel></Border>
       <Border Style="{StaticResource Card}"><StackPanel>
        <CheckBox x:Name="AnimationsToggle" Content="Record animation" Checked="OnChanged" Unchecked="OnChanged" Margin="0,0,0,14" AutomationProperties.Name="Record animation"/>
        <DockPanel><TextBlock Text="Vinyl rotation"/><TextBlock x:Name="SpeedLabel" HorizontalAlignment="Right" Foreground="{DynamicResource GlassMuted}"/></DockPanel>
        <Slider x:Name="SpeedSlider" Minimum="3" Maximum="16" TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="OnChanged" AutomationProperties.Name="Seconds per vinyl rotation" Margin="0,6,0,2"/>
        <TextBlock Text="Fewer seconds, faster spins." Style="{StaticResource Caption}"/>
       </StackPanel></Border>
+      <Border x:Name="UpdatesCard" Style="{StaticResource Card}"><StackPanel>
+       <TextBlock Text="Updates" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,8"/>
+       <TextBlock x:Name="UpdateStatus" Text="Not checked yet" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,0,0,12"/>
+       <CheckBox x:Name="UpdateOnLaunchToggle" Content="Check when the player starts" Checked="OnChanged" Unchecked="OnChanged" Margin="0,0,0,12"/>
+       <Button x:Name="CheckUpdatesButton" Content="Check for updates" Click="OnCheckUpdates" Margin="0,0,0,8"/>
+       <Button x:Name="DownloadUpdateButton" Content="Download update" Click="OnDownloadUpdate" Visibility="Collapsed" Margin="0,0,0,8"/>
+       <TextBlock Text="Checks GitHub releases. Downloads open in your browser." Style="{StaticResource Caption}" TextWrapping="Wrap"/>
+      </StackPanel></Border>
      </StackPanel>
     </ScrollViewer>
     <StackPanel Grid.Row="2" Margin="0,10,0,0">
-     <TextBlock Text="Changes preview live. Save to keep your look." Style="{StaticResource Caption}" Margin="0,0,0,12"/>
+     <TextBlock Text="Changes preview live. Save to keep your settings." Style="{StaticResource Caption}" Margin="0,0,0,12"/>
      <DockPanel>
       <StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
        <Button x:Name="ResetAppearanceButton" Content="Reset" Click="OnReset" Padding="10,10" Background="Transparent"/>
@@ -75,7 +95,7 @@
       </StackPanel>
       <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
        <Button x:Name="CancelAppearanceButton" Content="Cancel" Click="OnCancel" IsCancel="True" Margin="0,0,8,0"/>
-       <Button x:Name="SaveAppearanceButton" Content="Save look" Click="OnSave" IsDefault="True" Background="{DynamicResource GlassAccent}" Foreground="{DynamicResource GlassAccentText}"/>
+       <Button x:Name="SaveAppearanceButton" Content="Save" Click="OnSave" IsDefault="True" Background="{DynamicResource GlassAccent}" Foreground="{DynamicResource GlassAccentText}"/>
       </StackPanel>
      </DockPanel>
     </StackPanel>

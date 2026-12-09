@@ -4,6 +4,10 @@ namespace SpotifyToGo;
 
 internal static class PlaybackMath
 {
+    public static string DisplayTime(TimeSpan position, TimeSpan start, TimeSpan end, bool remaining) =>
+        end <= start ? "—:—" : remaining
+            ? "−" + Format(TimeSpan.FromTicks(Math.Clamp((end - position).Ticks, 0, (end - start).Ticks)))
+            : Format(TimeSpan.FromTicks(Math.Clamp((position - start).Ticks, 0, (end - start).Ticks)));
     public static TimeSpan SeekTarget(double fraction, TimeSpan start, TimeSpan end,
         TimeSpan minimum, TimeSpan maximum)
     {
