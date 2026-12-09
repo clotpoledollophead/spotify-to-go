@@ -11,18 +11,22 @@ public partial class AppearanceWindow : Window
     private readonly Action<string, double>? applyPosition;
     private readonly PlayerActions? actions;
     private readonly UpdateActions? updates;
+    private readonly VolumeActions? volume;
+    private bool updatingVolume;
+    private VolumeState volumeState = VolumeState.Missing();
     private Uri? updateDownload;
     private bool ready;
     private bool committed;
     private bool positionChanged;
 
-    internal AppearanceWindow(Settings settings, Action<Settings, bool> apply, Action<string, double>? applyPosition = null, PlayerActions? actions = null, UpdateActions? updates = null)
+    internal AppearanceWindow(Settings settings, Action<Settings, bool> apply, Action<string, double>? applyPosition = null, PlayerActions? actions = null, UpdateActions? updates = null, VolumeActions? volume = null)
     {
         original = settings.Clone();
         this.apply = apply;
         this.applyPosition = applyPosition;
         this.actions = actions;
         this.updates = updates;
+        this.volume = volume;
         InitializeComponent();
         MonitorPicker.ItemsSource = Taskbars.Choices(original.MonitorDeviceName);
         Height = Math.Min(760, SystemParameters.WorkArea.Height - 24);
@@ -30,6 +34,8 @@ public partial class AppearanceWindow : Window
         PlayerCard.Visibility = actions == null ? Visibility.Collapsed : Visibility.Visible;
         QuitPlayerButton.Visibility = actions == null ? Visibility.Collapsed : Visibility.Visible;
         UpdatesCard.Visibility = updates == null ? Visibility.Collapsed : Visibility.Visible;
+        VolumeControls.Visibility = volume == null ? Visibility.Collapsed : Visibility.Visible;
+        SetVolumeState(volumeState);
         StartupToggle.IsChecked = actions?.StartsWithWindows() == true;
         ready = true;
         UpdateLabels();
@@ -119,6 +125,30 @@ public partial class AppearanceWindow : Window
     }
     internal void ApplyTheme(AlbumPalette palette, string theme) => GlassTheme.Apply(Resources, palette, theme);
     internal void SetConnectionStatus(string message) => ConnectionStatus.Text = message;
+    internal void SetVolumeState(VolumeState state)
+    {
+        volumeState = state;
+        updatingVolume = true;
+        try
+        {
+            VolumeSlider.IsEnabled = MuteSpotifyButton.IsEnabled = state.Available;
+            if (!VolumeSlider.IsMouseCaptureWithin) VolumeSlider.Value = state.Level * 100;
+            VolumeLabel.Text = state.Available ? state.Label : "Unavailable";
+            MuteSpotifyButton.Content = state.Muted ? "Unmute" : "Mute";
+            VolumeStatus.Text = state.Available ? "Scroll over the widget to adjust Spotify's Windows mixer level." : state.Message;
+        }
+        finally { updatingVolume = false; }
+    }
+    private void OnVolumeChanged(object sender, RoutedEventArgs e)
+    {
+        if (!ready || updatingVolume || !volumeState.Available) return;
+        VolumeLabel.Text = $"{VolumeSlider.Value:0}%";
+        volume?.SetLevel(VolumeSlider.Value / 100);
+    }
+    private void OnMuteSpotify(object sender, RoutedEventArgs e)
+    {
+        if (volumeState.Available) volume?.SetMuted(!volumeState.Muted);
+    }
     internal void SetMonitorStatus(string message) => MonitorStatus.Text = message;
     internal void SetUpdateResult(UpdateResult result)
     {

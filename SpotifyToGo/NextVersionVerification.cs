@@ -53,7 +53,10 @@ public partial class MainWindow
         var updateChecks = 0;
         Uri? downloaded = null;
         var updateActions = new UpdateActions(() => { updateChecks++; return pendingUpdate.Task; }, uri => downloaded = uri);
-        var panel = new AppearanceWindow(original, Preview, ApplyPosition, actions, updateActions) { Owner = this, ShowActivated = false };
+        var volumeRequests = new List<double>();
+        bool? requestedMute = null;
+        var volumeActions = new VolumeActions(level => volumeRequests.Add(level), muted => requestedMute = muted);
+        var panel = new AppearanceWindow(original, Preview, ApplyPosition, actions, updateActions, volumeActions) { Owner = this, ShowActivated = false };
         try
         {
             panel.Show();
@@ -65,6 +68,18 @@ public partial class MainWindow
             Check("Player actions are available in the appearance window", opened == 1 && reconnected == 1 && quit == 1);
             ((CheckBox)panel.FindName("StartupToggle")).IsChecked = false;
             Check("Startup applies immediately without saving appearance", !startupEnabled && startupWrites == 1 && callbacks == 0);
+            panel.SetVolumeState(new VolumeState(true, 0.63, false, "Spotify volume"));
+            Check("Volume refresh shows the level without issuing a write", volumeRequests.Count == 0 && ((Slider)panel.FindName("VolumeSlider")).Value == 63 && ((TextBlock)panel.FindName("VolumeLabel")).Text == "63%");
+            ((Slider)panel.FindName("VolumeSlider")).Value = 48;
+            Check("Volume slider submits a Spotify-only level independently from appearance", volumeRequests.Count == 1 && Math.Abs(volumeRequests[0] - 0.48) < 0.001 && callbacks == 0);
+            ((Button)panel.FindName("MuteSpotifyButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Check("Mute submits a separate audio action", requestedMute == true);
+            panel.SetVolumeState(new VolumeState(true, 0.48, true, "Spotify volume"));
+            ((Button)panel.FindName("MuteSpotifyButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Check("Muted state offers unmute without changing the slider", requestedMute == false && ((Button)panel.FindName("MuteSpotifyButton")).Content.ToString() == "Unmute");
+            panel.SetVolumeState(VolumeState.Missing());
+            Check("Missing audio disables volume controls", !((Slider)panel.FindName("VolumeSlider")).IsEnabled && !((Button)panel.FindName("MuteSpotifyButton")).IsEnabled);
+            panel.SetVolumeState(new VolumeState(true, 0.63, false, "Spotify volume"));
             await CheckFeatureControlsAsync(panel, Check);
             ((Button)panel.FindName("CheckUpdatesButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Check("Update checking disables duplicate clicks while a request is pending", updateChecks == 1 && !((Button)panel.FindName("CheckUpdatesButton")).IsEnabled);
@@ -112,6 +127,10 @@ public partial class MainWindow
             }
             panel.ApplyTheme(AlbumPalette.Default, "Dark");
             Check("Appearance uses the widget's dark text palette", ((SolidColorBrush)panel.FindResource("GlassText")).Color.R == 243);
+            var frame = (Border)panel.FindName("WindowFrame");
+            var edge = ((SolidColorBrush)frame.BorderBrush).Color;
+            var surfaceColor = ((SolidColorBrush)frame.Background).Color;
+            Check("Popup has a stronger visible frame in dark mode", frame.BorderThickness.Left == 2 && Math.Abs(edge.R - surfaceColor.R) + Math.Abs(edge.G - surfaceColor.G) + Math.Abs(edge.B - surfaceColor.B) > 150);
             Capture((FrameworkElement)panel.Content, Path.ChangeExtension(output, ".png"));
             var selector = (ComboBox)panel.FindName("ThemePicker");
             selector.IsDropDownOpen = true;
@@ -129,6 +148,9 @@ public partial class MainWindow
             ((Button)panel.FindName("ResetAppearanceButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Check("Appearance reset restores defaults", settings.Theme == "Album" && settings.Width == 270 && settings.BackgroundOpacity == 0.65 && settings.AnimationsEnabled && !settings.PositionLocked && !settings.ShowTrackButtons && settings.ScrollTitles && settings.CheckUpdatesOnLaunch && settings.MonitorDeviceName == "");
             panel.ApplyTheme(AlbumPalette.Default, "Album");
+            edge = ((SolidColorBrush)frame.BorderBrush).Color;
+            surfaceColor = ((SolidColorBrush)frame.Background).Color;
+            Check("Popup frame remains visible in pastel mode", Math.Abs(edge.R - surfaceColor.R) + Math.Abs(edge.G - surfaceColor.G) + Math.Abs(edge.B - surfaceColor.B) > 150);
             Capture((FrameworkElement)panel.Content, Path.ChangeExtension(output, ".light.png"));
             panel.Close();
             Check("Cancel restores the previous appearance", settings.Theme == original.Theme && settings.Width == original.Width && settings.BackgroundOpacity == original.BackgroundOpacity && settings.AnimationsEnabled == original.AnimationsEnabled && settings.MonitorDeviceName == original.MonitorDeviceName && settings.PositionLocked == original.PositionLocked && settings.ShowTrackButtons == original.ShowTrackButtons && settings.ScrollTitles == original.ScrollTitles && !lastSave);
@@ -207,6 +229,7 @@ public partial class MainWindow
         {
             Passed = checks.Count, Checks = checks,
             ReadOnlyReconnect = connection.ConnectionState,
+            ReadOnlyVolume = await SpotifyVolume.QueryAsync(),
             ReadOnlyUpdateCheck = (await UpdateChecker.CheckAsync()).Message,
             ConnectedDisplays = System.Windows.Forms.Screen.AllScreens.Length,
             connection.ConnectionMessage,

@@ -66,9 +66,14 @@ public partial class MainWindow : Window, IDisposable
         RecordRotation.ApplyAnimationClock(RotateTransform.AngleProperty, recordClock);
         recordClock.Controller?.Begin();
         recordClock.Controller?.Pause();
-        ProgressRing.SeekStarted += () => seekTrackKey = spotify.TrackKey;
+        ProgressRing.SeekStarted += () =>
+        {
+            seekTrackKey = spotify.TrackKey;
+            StartSeekSpin(ProgressRing.Progress);
+        };
         ProgressRing.SeekPreview += value =>
         {
+            PreviewSeekSpin(value);
             timePreviewFraction = value;
             RenderTime(spotify.Start + TimeSpan.FromSeconds(value * (spotify.End - spotify.Start).TotalSeconds));
             PlaybackState.Text = "SEEK";
@@ -152,6 +157,7 @@ public partial class MainWindow : Window, IDisposable
         if (!demo && ticks % 20 == 0) spotify.Refresh();
         else if (!demo) spotify.PollPlayback();
         if (!demo) UpdateProgress();
+        if (!demo && ticks % 4 == 0 && (appearanceWindow != null || IsMouseOver)) RefreshVolume();
         UpdateTitleScrolling();
     }
 
@@ -167,7 +173,7 @@ public partial class MainWindow : Window, IDisposable
             paletteArtwork = spotify.Artwork;
             ApplyPalette(AlbumPalette.FromArtwork(paletteArtwork));
         }
-        PlaybackState.Text = ProgressRing.IsSeeking ? "SEEK" : spotify.ConnectionState switch
+        PlaybackState.Text = DateTimeOffset.UtcNow < volumeFeedbackUntil ? volumeFeedbackText : ProgressRing.IsSeeking ? "SEEK" : spotify.ConnectionState switch
         {
             "Connected" => spotify.Playing ? "PLAYING" : "PAUSED",
             "Connecting" => "CONNECT", "Reconnecting" => "RETRY", "Syncing" => "SYNC", _ => "READY"
@@ -303,13 +309,17 @@ public partial class MainWindow : Window, IDisposable
             await Task.Delay(StylusMoveMilliseconds, token);
             do
             {
+                var direction = TakeRecordDirection();
+                recordSwapDirection = direction;
                 SetRecordSwapPhase("Sliding out");
-                await SlideRecordAsync(-32, 120, token);
+                await SlideRecordAsync(-32 * direction, 120, token);
                 // Pick the latest requested song here, coalescing rapid skips.
                 recordTrackKey = nextRecordTrackKey;
                 ArtworkBrush.ImageSource = nextRecordArtwork;
                 recordClock.Controller?.SeekAlignedToLastTick(TimeSpan.Zero, TimeSeekOrigin.BeginTime);
-                RecordSlide.X = 32;
+                SeekRotation.BeginAnimation(RotateTransform.AngleProperty, null);
+                SeekRotation.Angle = 0;
+                RecordSlide.X = 32 * direction;
                 SetRecordSwapPhase("Sliding in");
                 await SlideRecordAsync(0, 160, token);
             }
@@ -401,6 +411,7 @@ public partial class MainWindow : Window, IDisposable
         timePreviewFraction = null;
         var key = seekTrackKey;
         if (disposed || commandBusy || seekBusy || key != spotify.TrackKey) { UpdateProgress(); return; }
+        PreviewSeekSpin(fraction); // Keyboard and click-to-seek also turn the record.
         seekBusy = true;
         UpdateControls();
         try
@@ -559,6 +570,7 @@ public partial class MainWindow : Window, IDisposable
         recordSwapCancellation = null;
         RecordSlide.BeginAnimation(TranslateTransform.XProperty, null);
         TitleTranslation.BeginAnimation(TranslateTransform.XProperty, null);
+        SeekRotation.BeginAnimation(RotateTransform.AngleProperty, null);
         recordClock.Controller?.Remove();
         RecordRotation.ApplyAnimationClock(RotateTransform.AngleProperty, null);
         StylusRotation.BeginAnimation(RotateTransform.AngleProperty, null);

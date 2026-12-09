@@ -12,8 +12,9 @@
   <Style x:Key="Caption" TargetType="TextBlock"><Setter Property="Foreground" Value="{DynamicResource GlassMuted}"/><Setter Property="FontSize" Value="11"/></Style>
   <Style x:Key="Card" TargetType="Border"><Setter Property="Background" Value="{DynamicResource GlassCard}"/><Setter Property="CornerRadius" Value="18"/><Setter Property="BorderBrush" Value="{DynamicResource GlassLine}"/><Setter Property="BorderThickness" Value="1"/><Setter Property="Padding" Value="18,14"/><Setter Property="Margin" Value="0,0,0,12"/></Style>
  </Window.Resources>
- <Border CornerRadius="28" BorderBrush="{DynamicResource GlassLine}" BorderThickness="1" Background="{DynamicResource GlassBase}" Margin="6">
+ <Border x:Name="WindowFrame" CornerRadius="28" BorderBrush="{DynamicResource GlassFrame}" BorderThickness="2" Background="{DynamicResource GlassBase}" Margin="6">
   <Grid>
+   <Border CornerRadius="25" BorderBrush="#55FFFFFF" BorderThickness="1" Margin="1" IsHitTestVisible="False"/>
    <Border CornerRadius="27" IsHitTestVisible="False"><Border.Background><LinearGradientBrush StartPoint="0,0" EndPoint="0.6,1"><GradientStop Color="#35FFFFFF" Offset="0"/><GradientStop Color="#00FFFFFF" Offset="0.5"/><GradientStop Color="#0CFFFFFF" Offset="1"/></LinearGradientBrush></Border.Background></Border>
    <Grid Margin="22">
     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
@@ -36,6 +37,14 @@
         <Button x:Name="OpenSpotifyButton" Content="Open Spotify" Click="OnOpenSpotify" Padding="10,9"/>
         <Button x:Name="ReconnectButton" Grid.Column="2" Content="Reconnect" Click="OnReconnect" Padding="10,9"/>
        </Grid>
+       <StackPanel x:Name="VolumeControls" Margin="0,0,0,16">
+        <DockPanel Margin="0,0,0,4"><TextBlock Text="Spotify volume"/><TextBlock x:Name="VolumeLabel" Text="Unavailable" HorizontalAlignment="Right" Foreground="{DynamicResource GlassMuted}"/></DockPanel>
+        <Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="10"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+         <Slider x:Name="VolumeSlider" Minimum="0" Maximum="100" TickFrequency="1" IsSnapToTickEnabled="True" IsEnabled="False" ValueChanged="OnVolumeChanged" Margin="0" AutomationProperties.Name="Spotify volume"/>
+         <Button x:Name="MuteSpotifyButton" Grid.Column="2" Content="Mute" Padding="10,7" MinWidth="65" IsEnabled="False" Click="OnMuteSpotify" AutomationProperties.Name="Mute or unmute Spotify"/>
+        </Grid>
+        <TextBlock x:Name="VolumeStatus" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,7,0,0"/>
+       </StackPanel>
        <CheckBox x:Name="StartupToggle" Content="Start with Windows" Checked="OnStartupChanged" Unchecked="OnStartupChanged"/>
        <TextBlock Text="Player actions and startup apply immediately." Style="{StaticResource Caption}" FontSize="10" Margin="0,9,0,0"/>
       </StackPanel></Border>

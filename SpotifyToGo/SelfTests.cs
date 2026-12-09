@@ -114,6 +114,10 @@ internal static class SelfTests
         try { UpdateChecker.Parse("{\"tag_name\":\"v9.0.0\",\"prerelease\":true}", new Version(1, 2, 0)); }
         catch (FormatException) { rejectedPreview = true; }
         Check("Pre-release updates are excluded", rejectedPreview);
+        Check("Volume identity excludes browsers and system audio", SpotifyVolume.IsSpotifyProcess("Spotify") && SpotifyVolume.IsSpotifyProcess("spotify") && !SpotifyVolume.IsSpotifyProcess("chrome") && !SpotifyVolume.IsSpotifyProcess("System"));
+        Check("Volume wheel steps clamp at full volume", SpotifyVolume.TargetLevel(0.99, new VolumeChange(Delta: 0.02)) == 1);
+        Check("Volume wheel steps clamp at silence", SpotifyVolume.TargetLevel(0.01, new VolumeChange(Delta: -0.02)) == 0);
+        Check("Absolute volume ignores an obsolete relative delta", Math.Abs(SpotifyVolume.TargetLevel(0.9, new VolumeChange(Level: 0.4, Delta: -0.1)) - 0.4) < 0.001);
 
         var outputIndex = Array.IndexOf(args, "--output");
         var folder = outputIndex >= 0 && outputIndex + 1 < args.Length ? Path.GetDirectoryName(Path.GetFullPath(args[outputIndex + 1]))! : AppContext.BaseDirectory;

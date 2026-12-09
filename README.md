@@ -7,7 +7,7 @@
 
 A small native Windows player strip that shows Spotify's current song, artist, album art, elapsed time, playback state, and live progress directly over your taskbar, with visible play/pause and playback-mode buttons.
 
-Version 1.2.0 adds update checking, position locking, optional previous/next buttons, scrolling titles, monitor selection, and a click-to-toggle elapsed/remaining time display. Right-click still opens the separate Player & appearance window.
+Version 1.3.0 adds Spotify volume controls, a more visible settings-window frame, reverse-direction vinyl swaps for Previous, and vinyl rotation while seeking. All previous monitor, locking, update, title-scrolling, and time-display options remain available.
 
 Progress wraps clockwise around the capsule, starting at the top center. Its stroke picks a prominent color from the album art and enriches that hue for visibility against the pastel glass. The remaining-duration track uses a faint version of the same color; monochrome covers use slate.
 
@@ -33,9 +33,9 @@ The installer is recommended for friends who want a Start-menu shortcut and a no
 
 For sharing with friends, use the files in `artifacts\releases`:
 
-- `SpotifyToGo-1.2.0-Setup-x64.exe`: normal per-user Windows installer with a Start-menu shortcut, optional desktop shortcut, and uninstaller. No administrator account is needed.
-- `SpotifyToGo-1.2.0-Portable-x64.zip`: unzip into a permanent folder and open `SpotifyToGo.exe`.
-- `SpotifyToGo-1.2.0-SHA256.txt`: checksums for checking downloaded files.
+- `SpotifyToGo-1.3.0-Setup-x64.exe`: normal per-user Windows installer with a Start-menu shortcut, optional desktop shortcut, and uninstaller. No administrator account is needed.
+- `SpotifyToGo-1.3.0-Portable-x64.zip`: unzip into a permanent folder and open `SpotifyToGo.exe`.
+- `SpotifyToGo-1.3.0-SHA256.txt`: checksums for checking downloaded files.
 
 Both packages include the runtime, a friend-facing guide, and third-party notices. They exclude personal settings, logs, source code, and debug symbols. The release is unsigned; Windows may show a publisher or download-reputation warning. These files are ready to send or upload to a file host; no public download URL is created automatically.
 
@@ -43,11 +43,12 @@ Open `artifacts\app\SpotifyToGo.exe`. The published x64 executable includes its 
 
 - **Move / lock:** drag the strip horizontally, or enable **Lock position** in Player & appearance to prevent accidental movement.
 - **Display:** choose a monitor under **Fit your taskbar**. It uses that display's horizontal taskbar; if the display or its taskbar is unavailable, it temporarily falls back to the primary display. Enable taskbars on all displays in Windows to use a secondary taskbar.
-- **Previous / next:** enable the optional buttons under **Playback & titles**. The minimum width becomes 230 px to leave room for them. Spotify controls whether each action is available.
+- **Spotify volume:** scroll over the widget for two-percentage-point steps, or use the Player section's slider and Mute/Unmute button. This controls Spotify's Windows volume-mixer sessions, including sessions on another active audio output; it does not change Windows master volume or other apps. Moving the slider above zero or scrolling up also unmutes Spotify. Audio controls are disabled until Spotify has an audio session and recover when outputs change.
+- **Previous / next:** enable the optional buttons under **Playback & titles**. The minimum width becomes 230 px to leave room for them. Spotify controls whether each action is available. Previous slides the old record right and brings the new record from the left; Next keeps the forward direction.
 - **Time:** left-click the song time to switch between elapsed and remaining time. The choice is saved immediately and also applies to seek previews; a minus sign marks remaining time.
 - **Long titles:** hover over the title to scroll it back and forth after a reading pause. Leaving restores the beginning. Disable title scrolling separately, or turn off animations to stop it.
 - **Updates:** the app checks public GitHub releases on launch by default. Disable this in **Updates**, or use **Check for updates** manually. A newer stable version exposes a Download button that opens the release page; no download or installation starts automatically.
-- **Seek:** click or drag the capsule's progress outline, then release to seek. While dragging, elapsed time previews the destination. The center still moves the widget. When the progress control has keyboard focus, Left/Right moves five seconds, Ctrl+Left/Right moves fifteen, and Home/End goes to the start/end. Seeking is disabled if Spotify does not allow it, and a song change cancels an old-song gesture.
+- **Seek:** click or drag the capsule's progress outline, then release to seek. While dragging, elapsed time previews the destination. The center still moves the widget. When the progress control has keyboard focus, Left/Right moves five seconds, Ctrl+Left/Right moves fifteen, and Home/End goes to the start/end. Seeking is disabled if Spotify does not allow it, and a song change cancels an old-song gesture. Scrubbing turns the vinyl in the seek direction, even while paused; this respects the animation setting.
 - **Appearance:** right-click the widget or tray icon to open **Player & appearance** directly. Preview taskbar position, width, opacity, text size, Album/Neutral/Dark themes, vinyl speed, and animation settings. The window follows the selected theme and album palette. Save persists them; Cancel restores the previous appearance. Existing settings files remain compatible.
 - **Play/pause:** click the play or pause button beside the elapsed time.
 - **Playback mode:** click the mode button to cycle through **repeat this song → repeat playlist → shuffle playlist**. Shuffle also enables playlist repeat. The button reflects changes made in Spotify, and its tooltip describes the current and next modes.
@@ -86,7 +87,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\test-package.ps1
 
 Packaging publishes into a separate staging directory, so building downloads does not replace the running development copy. `test-package.ps1` verifies the ZIP manifest, runs the extracted and installed apps, and tests install/uninstall in a fresh workspace subfolder. It temporarily restarts a running development copy. It refuses to overwrite an already installed copy. Installer definitions and the bundled getting-started guide live in `packaging`.
 
-`test.ps1` runs 53 core checks covering timing, identity, placement, seeking, retry policy, preferences, remaining time, and safe update-version handling. It also renders a standalone progress preview. Results go to `artifacts\verification`. `-FullVisual` requests the older full-widget capture, which can return blank for a transparent WPF window on some configurations. These checks do not change Spotify playback.
+`test.ps1` runs 57 core checks covering timing, identity, placement, seeking, retry policy, preferences, remaining time, and safe update-version handling. It also renders a standalone progress preview. Results go to `artifacts\verification`. `-FullVisual` requests the older full-widget capture, which can return blank for a transparent WPF window on some configurations. These checks do not change Spotify playback.
 
 `--core-tests --output <path.json>` runs the non-interactive timing, identity, placement, and capsule-perimeter checks and saves a standalone `progress-preview.png`. This avoids the full-widget capture, which can return blank for a transparent WPF window on some rendering configurations.
 
@@ -115,3 +116,5 @@ Settings and a size-limited error log are stored in `%LOCALAPPDATA%\SpotifyToGo`
 ## Update-check privacy
 
 Playback stays local through Windows media sessions. Update checks contact GitHub's public latest-release API using an app/version User-Agent; song titles, artwork, and playback state are not sent. Launch checks can be disabled, and manual checking remains available. Download opens the project's GitHub release page in your browser.
+
+Spotify volume uses the Windows [session-volume API](https://learn.microsoft.com/en-us/windows/win32/coreaudio/session-volume-controls), filtered by Spotify process identity. It controls the Windows mixer level, which is separate from Spotify's own in-app slider. Popup volume changes apply immediately and are kept if appearance changes are canceled.

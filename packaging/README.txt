@@ -31,6 +31,15 @@ CONTROLS
   speed, and animations in that window. Changes preview live; Save keeps them
   and Cancel restores the previous appearance and position. Startup changes
   apply immediately and are kept even if you cancel appearance changes.
+- Volume: scroll over the widget for 2% steps, or use the Player section's slider
+  and Mute/Unmute button. This adjusts Spotify in Windows volume mixer, separately
+  from Spotify's own slider. It leaves system volume and other apps unchanged.
+  Volume changes apply immediately. Play a song if no audio session is available.
+- Vinyl motion: Previous swaps the disc in the opposite direction from Next.
+  Seeking turns the vinyl forward/backward even while paused. Turning animations
+  off also disables these motions.
+- Popup frame: a stronger colored edge and inner highlight separate it from
+  the desktop while keeping the same glass theme.
 - Optional previous/next: enable the buttons in Playback & titles. They need a
   widget width of at least 230 px and are disabled when Spotify disallows them.
 - Lock position: enable it under Fit your taskbar to stop accidental dragging.

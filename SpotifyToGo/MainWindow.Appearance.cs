@@ -21,12 +21,15 @@ public partial class MainWindow
         var actions = new PlayerActions(App.OpenSpotify, () => spotify.Refresh(true), StartsWithWindows,
             SetStartsWithWindows, () => System.Windows.Application.Current.Shutdown());
         appearanceWindow = new AppearanceWindow(settings, ApplyAppearance, ApplyPosition, actions,
-            new UpdateActions(() => CheckUpdatesAsync(), OpenUpdateDownload)) { Owner = this };
+            new UpdateActions(() => CheckUpdatesAsync(), OpenUpdateDownload),
+            new VolumeActions(RequestVolumeLevel, RequestVolumeMute)) { Owner = this };
         appearanceWindow.ApplyTheme(AlbumPalette.FromArtwork(paletteArtwork), settings.Theme);
         appearanceWindow.SetConnectionStatus(spotify.ConnectionMessage);
         appearanceWindow.SetUpdateResult(updateResult);
+        appearanceWindow.SetVolumeState(volumeState);
         appearanceWindow.Closed += (_, _) => { appearanceWindow = null; appearanceBeforePreview = null; };
         appearanceWindow.Show();
+        RefreshVolume();
     }
 
     private void ApplyAppearance(Settings draft, bool save)
@@ -43,7 +46,7 @@ public partial class MainWindow
         TrackArtist.FontSize = Elapsed.FontSize = 10 * settings.TextScale;
         PlaybackState.FontSize = 7 * settings.TextScale;
         if (recordClock.Controller != null) recordClock.Controller.SpeedRatio = 8 / settings.VinylSecondsPerTurn;
-        if (!settings.AnimationsEnabled) FinishRecordSwapImmediately();
+        if (!settings.AnimationsEnabled) { FinishRecordSwapImmediately(); FreezeSeekSpin(); }
         ApplyPalette(AlbumPalette.FromArtwork(paletteArtwork));
         UpdateRecordSpin(RecordPlaybackActive, force: true);
         PositionWindow();

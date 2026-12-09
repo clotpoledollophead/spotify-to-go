@@ -1,6 +1,7 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
  <SolidColorBrush x:Key="GlassBase" Color="#E4ECEF"/>
+ <SolidColorBrush x:Key="GlassFrame" Color="#7892A6"/>
  <SolidColorBrush x:Key="GlassCard" Color="#F3F7F8"/>
  <SolidColorBrush x:Key="GlassText" Color="#202933"/>
  <SolidColorBrush x:Key="GlassMuted" Color="#536575"/>

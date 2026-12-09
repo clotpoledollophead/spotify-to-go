@@ -16,6 +16,7 @@ internal static class GlassTheme
         Brush("GlassText", dark ? Color.FromRgb(243, 246, 248) : Color.FromRgb(32, 41, 51));
         Brush("GlassMuted", dark ? Color.FromRgb(181, 194, 207) : Color.FromRgb(83, 101, 117));
         Brush("GlassLine", dark ? Color.FromArgb(50, 255, 255, 255) : Color.FromArgb(75, 255, 255, 255));
+        Brush("GlassFrame", dark ? Color.FromRgb(137, 164, 187) : Mix(tint, Color.FromRgb(45, 76, 100), 0.6));
         Brush("GlassHover", dark ? Color.FromArgb(30, 255, 255, 255) : Color.FromArgb(130, 255, 255, 255));
         Brush("GlassTrack", dark ? Color.FromRgb(78, 88, 103) : Mix(tint, Color.FromRgb(100, 120, 136), 0.28));
         var accent = dark ? Mix(palette.Accent, Colors.White, 0.55) : palette.Accent;

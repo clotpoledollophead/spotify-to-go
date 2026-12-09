@@ -34,8 +34,8 @@ public partial class MainWindow
             ? spotify.Start + TimeSpan.FromSeconds(timePreviewFraction.Value * (spotify.End - spotify.Start).TotalSeconds)
             : spotify.Position);
     }
-    private async void OnPrevious(object sender, RoutedEventArgs e) => await RunCommandAsync(() => spotify.SkipAsync(false));
-    private async void OnNext(object sender, RoutedEventArgs e) => await RunCommandAsync(() => spotify.SkipAsync(true));
+    private async void OnPrevious(object sender, RoutedEventArgs e) => await SkipWithDirectionAsync(false);
+    private async void OnNext(object sender, RoutedEventArgs e) => await SkipWithDirectionAsync(true);
 
     private void OnTitleHover(object sender, System.Windows.Input.MouseEventArgs e) => UpdateTitleScrolling(force: true);
     private void OnTitleSizeChanged(object sender, SizeChangedEventArgs e) => UpdateTitleScrolling(force: true);
